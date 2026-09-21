@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -52,7 +53,7 @@ func TestListJobApplications(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	apps, err := ListJobApplications(testDB, JobApplicationFilter{})
+	apps, _, err := ListJobApplications(testDB, JobApplicationFilter{}, 1, 100)
 	if err != nil {
 		t.Fatalf("ListJobApplications returned error: %v", err)
 	}
@@ -185,5 +186,55 @@ func TestDeleteJobApplication_NotFound(t *testing.T) {
 	err := DeleteJobApplication(testDB, -1)
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("err = %v, want sql.ErrNoRows", err)
+	}
+}
+
+func TestListJobApplications_Pagination(t *testing.T) {
+	marker := "PaginationCo"
+	for i := 0; i < 3; i++ {
+		app, err := CreateJobApplication(testDB, marker, fmt.Sprintf("Role %d", i), nil)
+		if err != nil {
+			t.Fatalf("CreateJobApplication returned error: %v", err)
+		}
+		t.Cleanup(func() {
+			testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
+		})
+	}
+
+	filter := JobApplicationFilter{Company: &marker}
+
+	page1, total, err := ListJobApplications(testDB, filter, 1, 2)
+	if err != nil {
+		t.Fatalf("page 1 returned error: %v", err)
+	}
+	if total != 3 {
+		t.Errorf("total = %d, want 3", total)
+	}
+	if len(page1) != 2 {
+		t.Errorf("page 1 length = %d, want 2", len(page1))
+	}
+
+	page2, total, err := ListJobApplications(testDB, filter, 2, 2)
+	if err != nil {
+		t.Fatalf("page 2 returned error: %v", err)
+	}
+	if total != 3 {
+		t.Errorf("page 2 total = %d, want 3", total)
+	}
+	if len(page2) != 1 {
+		t.Errorf("page 2 length = %d, want 1", len(page2))
+	}
+	for _, a := range page1 {
+		if a.ID == page2[0].ID {
+			t.Errorf("application %d appears on both pages", a.ID)
+		}
+	}
+
+	page3, total, err := ListJobApplications(testDB, filter, 3, 2)
+	if err != nil {
+		t.Fatalf("page 3 returned error: %v", err)
+	}
+	if len(page3) != 0 || total != 3 {
+		t.Errorf("past-the-end page: len = %d, total = %d, want 0 and 3", len(page3), total)
 	}
 }

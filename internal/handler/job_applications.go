@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -56,6 +57,30 @@ func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 
 }
 
+const (
+	defaultPageSize = 20
+	maxPageSize     = 100
+)
+
+type listJobApplicationsResponse struct {
+	Items    []jobtracedb.JobApplicationSummary `json:"items"`
+	Total    int                                `json:"total"`
+	Page     int                                `json:"page"`
+	PageSize int                                `json:"page_size"`
+}
+
+// parsePositiveInt returns def when s is empty, and an error unless s is an integer >= 1.
+func parsePositiveInt(s string, def int) (int, error) {
+	if s == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 {
+		return 0, fmt.Errorf("not a positive integer: %q", s)
+	}
+	return n, nil
+}
+
 func ListJobApplicationsHandler(db *sql.DB) http.HandlerFunc {
 
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -98,14 +123,32 @@ func ListJobApplicationsHandler(db *sql.DB) http.HandlerFunc {
 			filter.AppliedBefore = &t
 		}
 
-		apps, err := jobtracedb.ListJobApplications(db, filter)
+		page, err := parsePositiveInt(r.URL.Query().Get("page"), 1)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid page, expected a positive integer")
+			return
+		}
+
+		pageSize, err := parsePositiveInt(r.URL.Query().Get("page_size"), defaultPageSize)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid page_size, expected a positive integer")
+			return
+		}
+		pageSize = min(pageSize, maxPageSize)
+
+		apps, total, err := jobtracedb.ListJobApplications(db, filter, page, pageSize)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to list job applications")
 			log.Printf("list_job_applications_handler failed: %v", err)
 			return
 		}
 
-		writeJSON(w, http.StatusOK, apps)
+		writeJSON(w, http.StatusOK, listJobApplicationsResponse{
+			Items:    apps,
+			Total:    total,
+			Page:     page,
+			PageSize: pageSize,
+		})
 
 	}
 

@@ -77,42 +77,51 @@ func CreateJobApplication(db *sql.DB, company, roleTitle string, notes *string) 
 
 }
 
-func ListJobApplications(db *sql.DB, filter JobApplicationFilter) ([]JobApplicationSummary, error) {
+func ListJobApplications(db *sql.DB, filter JobApplicationFilter, page, pageSize int) ([]JobApplicationSummary, int, error) {
 
-	query := `SELECT id, company, role_title, applied_at, notes, current_status, current_round, status_updated_at FROM job_application_summary WHERE 1=1`
+	where := " WHERE 1=1"
 
 	var args []any
 
 	if filter.Status != nil {
 		args = append(args, *filter.Status)
-		query += fmt.Sprintf(" AND current_status = $%d", len(args))
+		where += fmt.Sprintf(" AND current_status = $%d", len(args))
 	}
 
 	if filter.Company != nil {
 		args = append(args, "%"+*filter.Company+"%")
-		query += fmt.Sprintf(" AND company ILIKE $%d", len(args))
+		where += fmt.Sprintf(" AND company ILIKE $%d", len(args))
 	}
 
 	if filter.RoleTitle != nil {
 		args = append(args, "%"+*filter.RoleTitle+"%")
-		query += fmt.Sprintf(" AND role_title ILIKE $%d", len(args))
+		where += fmt.Sprintf(" AND role_title ILIKE $%d", len(args))
 	}
 
 	if filter.AppliedAfter != nil {
 		args = append(args, *filter.AppliedAfter)
-		query += fmt.Sprintf(" AND applied_at >= $%d", len(args))
+		where += fmt.Sprintf(" AND applied_at >= $%d", len(args))
 	}
 
 	if filter.AppliedBefore != nil {
 		args = append(args, *filter.AppliedBefore)
-		query += fmt.Sprintf(" AND applied_at <= $%d", len(args))
+		where += fmt.Sprintf(" AND applied_at <= $%d", len(args))
 	}
 
-	query += " ORDER BY applied_at DESC"
+	var total int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM job_application_summary`+where, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("counting job applications: %w", err)
+	}
+
+	// id DESC breaks ties between equal applied_at values so pages never repeat or skip rows.
+	args = append(args, pageSize, (page-1)*pageSize)
+	query := `SELECT id, company, role_title, applied_at, notes, current_status, current_round, status_updated_at
+		FROM job_application_summary` + where +
+		fmt.Sprintf(" ORDER BY applied_at DESC, id DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args))
 
 	rows, err := db.Query(query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("querying job applications: %w", err)
+		return nil, 0, fmt.Errorf("querying job applications: %w", err)
 	}
 	defer rows.Close()
 
@@ -120,15 +129,15 @@ func ListJobApplications(db *sql.DB, filter JobApplicationFilter) ([]JobApplicat
 	for rows.Next() {
 		var app JobApplicationSummary
 		if err := rows.Scan(&app.ID, &app.Company, &app.RoleTitle, &app.AppliedAt, &app.Notes, &app.CurrentStatus, &app.CurrentRound, &app.StatusUpdatedAt); err != nil {
-			return nil, fmt.Errorf("scanning job application: %w", err)
+			return nil, 0, fmt.Errorf("scanning job application: %w", err)
 		}
 		apps = append(apps, app)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterating job applications: %w", err)
+		return nil, 0, fmt.Errorf("iterating job applications: %w", err)
 	}
 
-	return apps, nil
+	return apps, total, nil
 }
 
 func GetJobApplication(db *sql.DB, id int64) (JobApplicationDetail, error) {
