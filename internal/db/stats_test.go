@@ -47,3 +47,49 @@ func TestGetStatusBreakdown(t *testing.T) {
 		t.Errorf("rejected delta = %d, want 1", got)
 	}
 }
+
+func TestGetApplicationFlow_NoUpdateYet(t *testing.T) {
+	edgeCount := func(from, to string) int {
+		edges, err := GetApplicationFlow(testDB)
+		if err != nil {
+			t.Fatalf("GetApplicationFlow returned error: %v", err)
+		}
+		for _, e := range edges {
+			if e.From == from && e.To == to {
+				return e.Count
+			}
+		}
+		return 0
+	}
+
+	waitingBefore := edgeCount("applied", FlowNoUpdateYet)
+	interviewBefore := edgeCount("applied", "interviewing_round_1")
+
+	waiting, err := CreateJobApplication(testDB, "Flow Waiting", "Role", nil)
+	if err != nil {
+		t.Fatalf("CreateJobApplication (waiting) returned error: %v", err)
+	}
+	t.Cleanup(func() {
+		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, waiting.ID)
+	})
+
+	moved, err := CreateJobApplication(testDB, "Flow Moved", "Role", nil)
+	if err != nil {
+		t.Fatalf("CreateJobApplication (moved) returned error: %v", err)
+	}
+	t.Cleanup(func() {
+		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, moved.ID)
+	})
+	if _, err := CreateApplicationEvent(testDB, moved.ID, "interviewing", nil); err != nil {
+		t.Fatalf("CreateApplicationEvent returned error: %v", err)
+	}
+
+	// Only the application with a single event is "no update yet"; the one that moved
+	// contributes a real transition instead.
+	if got := edgeCount("applied", FlowNoUpdateYet) - waitingBefore; got != 1 {
+		t.Errorf("applied -> %s delta = %d, want 1", FlowNoUpdateYet, got)
+	}
+	if got := edgeCount("applied", "interviewing_round_1") - interviewBefore; got != 1 {
+		t.Errorf("applied -> interviewing_round_1 delta = %d, want 1", got)
+	}
+}

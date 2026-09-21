@@ -50,6 +50,11 @@ func GetFunnelSummary(db *sql.DB) (FunnelSummary, error) {
 	return s, nil
 }
 
+// FlowNoUpdateYet is a synthetic stage: applications whose only event is the initial
+// "applied" one. Without it they have no consecutive event pair, so they would be missing
+// from the flow and the "applied" node would not add up to the total.
+const FlowNoUpdateYet = "no_update_yet"
+
 func GetApplicationFlow(db *sql.DB) ([]FlowEdge, error) {
 	rows, err := db.Query(`
 		WITH labeled_events AS (
@@ -62,17 +67,27 @@ func GetApplicationFlow(db *sql.DB) ([]FlowEdge, error) {
 				END AS stage
 			FROM application_events
 		)
-		SELECT from_stage, to_stage, COUNT(*) AS count
+		SELECT from_stage, to_stage, count
 		FROM (
-			SELECT
-				LAG(stage) OVER (PARTITION BY job_application_id ORDER BY occurred_at) AS from_stage,
-				stage AS to_stage
-			FROM labeled_events
-		) transitions
-		WHERE from_stage IS NOT NULL
-		GROUP BY from_stage, to_stage
-		ORDER BY count DESC
-	`)
+			SELECT from_stage, to_stage, COUNT(*) AS count
+			FROM (
+				SELECT
+					LAG(stage) OVER (PARTITION BY job_application_id ORDER BY occurred_at) AS from_stage,
+					stage AS to_stage
+				FROM labeled_events
+			) transitions
+			WHERE from_stage IS NOT NULL
+			GROUP BY from_stage, to_stage
+
+			UNION ALL
+
+			SELECT 'applied', $1, COUNT(*)
+			FROM job_applications ja
+			WHERE (SELECT COUNT(*) FROM application_events ae WHERE ae.job_application_id = ja.id) = 1
+			HAVING COUNT(*) > 0
+		) edges
+		ORDER BY count DESC, from_stage, to_stage
+	`, FlowNoUpdateYet)
 	if err != nil {
 		return nil, fmt.Errorf("querying application flow: %w", err)
 	}

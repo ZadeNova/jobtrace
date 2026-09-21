@@ -89,6 +89,19 @@ only this derived date carries the timezone. The API cannot set `applied_at`, so
 existing rows can be recomputed exactly from `created_at`. A test inserts under a different
 session timezone and checks the result, and fails against the old default.
 
+## M2
+
+### `/api/stats/flow` includes a synthetic `no_update_yet` edge
+
+The flow query appends an `applied` → `no_update_yet` edge counting applications whose only
+event is the initial `applied` one.
+
+**Why:** flow edges come from consecutive event pairs, so an application that has not moved
+past `applied` has no pair and was invisible. The Applied node then summed to fewer than the
+total number of applications. Doing it in SQL keeps the counting on the server (the
+frontend does no aggregation) and is exact: it counts by number of events, not by current
+status, so an application that was re-marked `applied` later is not double-counted.
+
 ## Operations
 
 ### API lives under `/api`
