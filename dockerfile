@@ -12,5 +12,6 @@ FROM alpine:latest
 WORKDIR /
 COPY --from=builder /server /server
 COPY migrations /migrations
+COPY web /web
 EXPOSE 8080
 ENTRYPOINT ["/server"]

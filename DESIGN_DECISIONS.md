@@ -116,3 +116,15 @@ connection forever, and it dies mid-request on `docker compose stop`. The shutdo
 deadline is below Docker's default 10s SIGKILL grace so the process exits cleanly first.
 The body limit lives in middleware so it covers every route, including future ones. 1 MiB
 is far above any real payload (a few KB of notes) while still bounding memory use.
+
+### Frontend served from disk by the API binary
+
+`GET /` is served by `handler.StaticHandler` over `web/static/` (read from disk, relative to
+the working directory like `migrations/`; the Dockerfile copies `web/` to `/web`). It sets
+`Cache-Control: no-cache` and returns a JSON 404 for unmatched `/api/` paths.
+
+**Why:** reading from disk keeps the edit-and-refresh loop instant, where `embed.FS` would
+need a rebuild per CSS change. There is no build step to fingerprint filenames, so `no-cache`
+(revalidate every load, 304 when unchanged) stops stale files without hashing. The JSON 404
+is the practical payoff of the `/api` prefix: a mistyped API path no longer falls through to
+the file server. A wrong method on a known API path still returns `405`.

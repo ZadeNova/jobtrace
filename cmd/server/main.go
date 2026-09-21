@@ -104,6 +104,10 @@ func main() {
 	mux.HandleFunc("GET /api/stats/flow", handler.GetApplicationFlowHandler(db))
 	mux.HandleFunc("GET /api/stats/status-breakdown", handler.GetStatusBreakdownHandler(db))
 
+	// Frontend: everything the routes above did not match. Relative to the working
+	// directory, like migrations (the Dockerfile copies web/ to /web).
+	mux.Handle("GET /", handler.StaticHandler("web/static"))
+
 	handlerChain := middleware.RequestID(middleware.Logging(middleware.MaxBodyBytes(maxBodyBytes)(mux)))
 
 	srv := &http.Server{
