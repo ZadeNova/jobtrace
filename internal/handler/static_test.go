@@ -68,3 +68,28 @@ func TestStaticHandler_UnknownAPIPathIsJSON404(t *testing.T) {
 		t.Errorf("body = %q, want a JSON error object", rec.Body.String())
 	}
 }
+
+func TestStaticHandler_DirectoriesAreNotListed(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "fonts"), 0o755); err != nil {
+		t.Fatalf("creating fonts dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "fonts", "a.woff2"), []byte("x"), 0o644); err != nil {
+		t.Fatalf("writing font: %v", err)
+	}
+	handler := StaticHandler(dir)
+
+	for _, path := range []string{"/fonts/", "/fonts"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if strings.Contains(rec.Body.String(), "a.woff2") {
+			t.Errorf("GET %s listed the directory: %q", path, rec.Body.String())
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest("GET", "/fonts/a.woff2", nil))
+	if rec.Code != http.StatusOK {
+		t.Errorf("files inside the directory: status = %d, want %d", rec.Code, http.StatusOK)
+	}
+}
