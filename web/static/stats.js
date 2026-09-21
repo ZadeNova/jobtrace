@@ -30,6 +30,11 @@ function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+// A text-shadow that reads as an outline: the same colour stacked a few times.
+function halo(color) {
+  return [0, 1, 2].map(() => `0 0 3px ${color}`).join(', ');
+}
+
 function withAlpha(color, alpha) {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
   if (hex) return `rgba(${parseInt(hex[1], 16)}, ${parseInt(hex[2], 16)}, ${parseInt(hex[3], 16)}, ${alpha})`;
@@ -169,7 +174,15 @@ export default () => ({
       margin: { l: 8, r: 8, t: 8, b: 8 },
       paper_bgcolor: 'rgba(0, 0, 0, 0)',
       plot_bgcolor: 'rgba(0, 0, 0, 0)',
-      font: { family: cssVar('--font-sans'), size: 13, color: cssVar('--text') },
+      // Labels sit on translucent ribbons, so they get a halo in the page background colour
+      // to stay legible whatever is behind them.
+      font: {
+        family: cssVar('--font-sans'),
+        size: 15,
+        weight: 500,
+        color: cssVar('--text'),
+        shadow: halo(cssVar('--bg')),
+      },
     };
     await Plotly.react(el, [trace], layout, { responsive: true, displaylogo: false, displayModeBar: false });
     this.chartEl = el;
