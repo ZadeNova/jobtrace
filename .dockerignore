@@ -1,0 +1,12 @@
+# Keep secrets, history and docs out of the build context: the builder stage does
+# COPY . ., so anything here would land in the build cache, and every edit to a file
+# the build does not need would invalidate the Go layers.
+.env
+.git
+.github
+.gitignore
+.vscode
+.claude
+*.md
+docker-compose.yml
+observability/
