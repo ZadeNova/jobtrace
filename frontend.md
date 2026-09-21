@@ -18,20 +18,26 @@ so the tool has something visual/usable beyond curl.
 ## Stack decision (final — do not substitute)
 
 - **Plain HTML + CSS + vanilla JS.** No React, no Vue, no JSX.
-- **Alpine.js**, loaded via CDN `<script>` tag. Chosen over raw JS specifically to
-  handle reactive state (`x-data`, `x-for`, `x-show`, `x-model`) for the list/detail/form
-  views without hand-rolled DOM-diffing and view-switching logic.
-- **Plotly.js**, loaded via CDN `<script>` tag, for charts — including a Sankey funnel
-  view of application stages (applied → interview → offer, etc.).
+- **Alpine.js 3.17.3**, self-hosted at `web/static/vendor/` (the standard build, 56 KB, 20 KB
+  gzipped). Chosen over raw JS specifically to handle reactive state (`x-data`, `x-for`,
+  `x-show`, `x-model`) for the list/detail/form views without hand-rolled DOM-diffing and
+  view-switching logic. The standard build evaluates expressions with `new Function`, so a
+  strict Content-Security-Policy added later would need Alpine's separate CSP build.
+- **Plotly.js 2.35.0**, from a pinned cdnjs `<script>` with an SRI hash, for the Sankey only.
+  Loaded lazily the first time the Stats page opens, never on other pages. The full bundle is
+  the only one verified to contain Sankey (4.5 MB, 1.3 MB gzipped), and Go's file server does
+  not compress, so it stays on the CDN and off the Pi. Consequence: the Stats chart needs the
+  client to have internet access. (Newest Plotly on cdnjs is 4.1.1; upgrading means
+  re-testing the Sankey.) SRI: `sha384-TAqBiqItCr14J//ULLD26bSQ8Z6uPnlisSwkvWaqP8SCSiDkgR8jNknuAv8uxSOT`.
 - **No htmx.** Alpine plus `fetch()` against the existing JSON API. htmx expects HTML
   fragments from the server; adopting it would mean a second, HTML-rendering API surface in Go.
 - **No Node, no npm, no build step of any kind.** This is a hard constraint, not a
   preference — do not introduce a bundler, TypeScript compiler, or any tool that requires
   `node_modules`.
 - No CSS framework (no Tailwind). Hand-written CSS following the token system in `design.md`.
-- CDN scripts (Alpine, Plotly) are pinned to exact versions, and each pin must be checked to
-  resolve (Plotly `2.35.2` does not exist on cdnjs; `2.35.0` does). Self-hosting them under
-  `web/static/` is acceptable and still needs no build step.
+- Every pinned version must be checked to resolve (Plotly `2.35.2` does not exist on cdnjs;
+  `2.35.0` does). Self-hosted vendor files and fonts are plain files under `web/static/`, so
+  there is still no build step.
 
 ## Architecture
 
@@ -159,23 +165,38 @@ Answers "what is happening with my job search right now?" using existing endpoin
   `Intl.DateTimeFormat` with `timeZone: 'Asia/Singapore'`. `applied_at` is a calendar date
   serialised as midnight UTC, which is the same day in SGT.
 
+- **Built as native ES modules, no build step.** `app.js` (shell, theme, routing), `router.js`,
+  `api.js`, `format.js`, `page.js` (focus and title helpers), and one file per view:
+  `overview.js`, `list.js`, `detail.js`, `form.js`, `stats.js`. `app.js` registers them with
+  `Alpine.data(...)` on `alpine:init`; its module script comes before the deferred Alpine script.
+  The markup for every view lives in `index.html` as an `x-if` block per route. API text is
+  only ever shown with `x-text`, never `x-html`.
+- **List state lives in the URL** (`#/applications?status=&company=&role=&after=&before=&page=`),
+  so Back restores filters and page, and a filtered list can be bookmarked. Invalid values in the
+  URL are ignored.
+- **Detail and form views are keyed on the application id** (`x-for` over `[route.id]`), so editing
+  the id in the address bar re-creates the component instead of leaving the old application on screen.
+- **Notes.** The API treats an omitted or `null` notes field as "leave unchanged", so it cannot
+  clear notes. The edit form sends the trimmed text, and clearing sends `""`; the detail page hides
+  the Notes section when the text is empty. Add sends no `notes` key when the field is blank.
+  Company and role are trimmed before sending; empty ones are caught client-side and by the server.
+- **Deleting stays honest about races.** After any add or delete the detail page re-fetches
+  rather than patching local state, so round numbers and current status are always the server's.
+  If the server refuses a delete (`409`, another tab added an event), its message is shown and the
+  timeline refreshes.
+- **Stats.** Plotly is injected with the pinned URL and SRI hash the first time the page opens and
+  never on other pages. If the CDN is unreachable the chart area says so with a Retry, and the rest of
+  the page still works. The Sankey is drawn with the mode bar hidden; a "Show the flow as a table"
+  disclosure lists the same edges as text. The chart redraws when the theme changes (it resolves the
+  CSS tokens at draw time) and is purged when the page is left.
+
 ## Open items
 
 - **Cycles.** The backend allows events in any order (e.g. `rejected` then `interviewing`),
-  which can produce cyclic flow edges. Plotly's Sankey may handle cycles badly (unverified);
-  test with such data early.
+  which can produce cyclic flow edges. Plotly's Sankey may handle cycles badly. The demo data has
+  none, so this is still unverified; test with such data before relying on the chart.
 
 - New `internal/db` functions will need `context.Context` added again in M3 checkpoint 3.
-
-## Proposed changes (undecided — fix or drop)
-
-Raised in design review; not decided yet. (Route-change accessibility, the last-update column and no-cache static files were decided or built and are no longer listed.)
-
-- **`x-text`, never `x-html`,** for anything from the API. Notes are free text; `x-html` on
-  them is an XSS hole even in a single-user app.
-- **Native ES modules.** `<script type="module">` works without a build step, so `api.js`,
-  `app.js` and `charts.js` can use `import`. Put the module script before the Alpine
-  `<script>` so `Alpine.data(...)` is registered before Alpine starts (verify when building).
 
 ## Scope (v1)
 
@@ -200,10 +221,10 @@ Raised in design review; not decided yet. (Route-change accessibility, the last-
 
 ## Suggested file split
 
-Once this crosses a couple hundred lines, split rather than leaving it in one file:
-`index.html`, `style.css`, `api.js` (fetch wrappers), `app.js` (Alpine state + rendering),
-`charts.js` (Plotly setup), plus `fonts/` (self-hosted IBM Plex woff2). The theme-init
-script stays inline in `index.html`'s `<head>` so it runs before first paint.
+Implemented in `web/static/`: `index.html`, `style.css`, the modules listed under Decisions
+(the Plotly setup lives in `stats.js` rather than a separate `charts.js`), `fonts/` (self-hosted
+IBM Plex woff2) and `vendor/` (Alpine). The theme-init script stays inline in `index.html`'s
+`<head>` so it runs before first paint.
 
 ## Implementation rules (Alpine + Plotly)
 

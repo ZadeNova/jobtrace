@@ -44,7 +44,7 @@ Scoped in `frontend.md` (scope, screens, flows, implementation rules) and styled
 before touching frontend code, and update them in the same change as any frontend edit.
 
 - Plain HTML + CSS + vanilla JS. No React/Vue/JSX, no htmx, no Node, no npm, no build step of any kind.
-- Alpine.js (CDN `<script>`) for reactive state (list/detail/form views). Plotly.js (CDN
+- Alpine.js (self-hosted under `web/static/vendor/`) for reactive state (list/detail/form views). Plotly.js (CDN
   `<script>`) for charts, including a Sankey view of application stages.
 - Static files served from `web/static/` by the same Go binary/port as the API
   (`http.FileServer`, mounted at `/`) — same origin as the API, so no CORS config needed.

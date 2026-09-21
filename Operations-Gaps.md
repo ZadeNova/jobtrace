@@ -26,7 +26,13 @@ Not done: `db.SetMaxOpenConns` / `SetConnMaxLifetime`.
   (a shared helper, or middleware). Consider `db.SetMaxOpenConns` / `SetConnMaxLifetime`
   at the same time.
 
-### 2. Mixed logging: handlers bypass structured logging
+### 2. Mixed logging: handlers bypass structured logging — FIXED
+
+Fixed by the `logError` helper in `internal/handler/response.go`, which every handler now
+uses instead of `log.Printf`. It logs via `slog` with the request ID from
+`middleware.RequestIDFromContext`, so the reference the UI shows on a 500 finds the error
+line. Still to do in M3: switch the slog output to the JSON handler for Alloy.
+The original description is kept below.
 
 - **Where:** `log.Printf` in `internal/handler/*.go` and `cmd/server/main.go`; `slog` in
   `internal/middleware/logging.go`.
@@ -48,9 +54,8 @@ Not done: `db.SetMaxOpenConns` / `SetConnMaxLifetime`.
   - The app container runs as root.
 - **Fix:** pin exact image versions; add a non-root `USER` to the runtime stage of the
   `dockerfile`.
-- **Note:** the `dockerfile` also copies only the binary and `migrations/`, not `web/`.
-  It needs `COPY web /web` (and `main.go` needs to serve it) before the frontend works in
-  the container.
+- **Done since:** the `dockerfile` now has `COPY web /web` and `main.go` serves it, and a
+  `.dockerignore` keeps `.env`, `.git` and the docs out of the build context.
 
 ### 4. Ports published on all interfaces
 
@@ -65,7 +70,14 @@ Not done: `db.SetMaxOpenConns` / `SetConnMaxLifetime`.
 
 ## Smaller things
 
-### 5. Event creation is not atomic
+### 5. Event creation is not atomic — FIXED
+
+`CreateApplicationEvent` now runs in one transaction that locks the parent row with
+`SELECT ... FOR UPDATE`, exactly as `DeleteApplicationEvent` does, so the round number
+cannot go stale between the read and the insert. Concurrent rounds are handed out one at a
+time (covered by `TestCreateApplicationEventHandler_RoundConflict`) and the `409 "round
+already recorded, please retry"` path is no longer reachable in practice. The unique index
+stays as a backstop. The original description is kept below.
 
 - **Where:** `CreateApplicationEvent` in `internal/db/application_events.go`.
 - **Problem:** the existence check, the `MAX(round_number) + 1` read, and the insert are
@@ -110,3 +122,38 @@ Not done: `db.SetMaxOpenConns` / `SetConnMaxLifetime`.
 - **Problem:** the request-ID and logging middleware have no tests, and the update and
   delete handlers for applications are lightly covered.
 - **Fix:** add tests as the code is touched for the items above; none are urgent.
+
+### 10. Event ordering had no tie-break — FIXED
+
+- **Where:** the `job_application_summary` view, `GetJobApplication` and
+  `GetApplicationFlow` ordered by `occurred_at` alone, while `DeleteApplicationEvent`
+  ordered by `occurred_at DESC, id DESC`.
+- **Problem:** `occurred_at` defaults to `now()`, the transaction timestamp, so events
+  written in one transaction tie exactly. On a tie the view reported the *first* event as
+  the current status while the timeline ended with the last one, and the UI offered Delete
+  on an event the server refused with a 409.
+- **Fix:** migration `000005_event_order_tiebreak` recreates the view with
+  `ORDER BY occurred_at DESC, id DESC`, and the two Go queries now order by
+  `occurred_at, id`. Covered by `TestEventOrderTiebreakOnEqualTimestamps`.
+
+### 11. CI does not run tests serially or with the race detector
+
+- **Where:** `.github/workflows/ci.yml` (`go test ./...`).
+- **Problem:** item 8's flake is still live in CI — the `db` and `handler` packages run
+  concurrently against the same `jobtrace_test` database. There is also no `-race`.
+- **Fix:** `go test -race -p 1 ./...`.
+
+### 12. Frontend items found in the same review
+
+- Server validation messages are shown to the user verbatim, so the UI can display API
+  field names (e.g. "company and role_title are required"). Either make the server's
+  messages user-facing or map them in `describeError`.
+- `frontend.md` mandates `x-cloak` and `style.css` defines it, but nothing uses it. The
+  visible symptom is the theme toggle reading "Dark theme" until Alpine boots.
+- Write calls (`createEvent`, `updateApplication`, `deleteApplication`) take no
+  `AbortSignal` and no timeout, so a hung request leaves the button on "Saving…".
+- `http.FileServer` serves browsable directory listings at `/fonts/` and `/vendor/`.
+- Duplication worth knowing about, none of it worth fixing yet: ID parsing repeated in five
+  handlers, `TestMain` duplicated verbatim in two packages (both ignoring
+  `cfg.PostgresHost`), the applications table markup in both Overview and the list, and the
+  status list in the DB CHECK, `validStatuses` and `format.js`.

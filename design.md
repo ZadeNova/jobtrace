@@ -9,7 +9,7 @@ Alpine.js + `fetch()` — no server-rendered templates, no htmx.
 
 - All CSS lives in `web/static/style.css` (see the file split in `frontend.md`). No framework, no build step.
 - Component CSS references **semantic tokens only** — never raw `--color-*` values or hex codes.
-- Status: this is a **spec for code not yet written**, matched to the clickable mockup approved on 2026-09-21 (the "JobTrace Frontend Mockup" artifact, which is the visual reference; its "Mockup controls" bar is not part of the design). Values in section 10 are still undecided; update this file when real screens change anything.
+- Status: this spec is **implemented in `web/static/`** and was matched to the clickable mockup approved on 2026-09-21 (the "JobTrace Frontend Mockup" artifact, which is the visual reference; its "Mockup controls" bar is not part of the design). Values in section 10 are still undecided; update this file when real screens change anything.
 
 ---
 
@@ -103,8 +103,10 @@ Known limits, accepted because labels are mandatory: the validator's chroma floo
 
 Fonts, self-hosted as woff2 in `web/static/fonts/`, `font-display: swap`:
 
-- `--font-sans`: `"IBM Plex Sans", system-ui, sans-serif` — variable, weights 400–600
-- `--font-mono`: `"IBM Plex Mono", ui-monospace, monospace` — weight 400
+- `--font-sans`: `"IBM Plex Sans", system-ui, sans-serif` — the variable font (weight axis 100–700, we use 400–600): `ibm-plex-sans-latin-wght-normal.woff2`, 46 KB, one file for every weight (three static weights would be 71 KB).
+- `--font-mono`: `"IBM Plex Mono", ui-monospace, monospace` — weight 400: `ibm-plex-mono-latin-400-normal.woff2`, 15 KB.
+
+Source: the Fontsource packages `@fontsource-variable/ibm-plex-sans` and `@fontsource/ibm-plex-mono` (both 5.3.0), latin subset only; other scripts fall back to the system stack. IBM Plex is SIL OFL 1.1, so each package's `LICENSE` file ships next to the font files. Preload the sans file.
 
 Mono is for data and code: IDs, dates in tables, raw error text. Never for authored prose (notes are prose).
 
@@ -163,6 +165,10 @@ Layout:
 **Status bars** (`.bars`, Stats) — one row per status, in the order the API returns: status indicator (8.5rem column), a 6px `--radius-sm` track in `--border` with a fill in the status colour scaled to the largest count, and the count right-aligned, bold and tabular. Built in plain HTML/CSS, not Plotly.
 
 **Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line (the dot has a 3px `--bg` border to open a gap in the line; no shadow), the event title ("Interview 2"), date and time (mono), and notes (prose). The delete button appears only on the latest event when there is more than one, and is a small secondary button. The add-update form sits below the timeline.
+
+**Detail** — the header holds the company (`h1`), the role beneath it, and small secondary Edit and Delete buttons on the right; below it a `.facts` row (Status, Applied, Last update: `--text-xs` muted label over the value, mono for dates). Then Timeline, the add-update form (`.form`: fields stacked, 40rem wide, status select 14rem), and the application notes. Deleting the application uses the same inline **Confirm** as an event.
+
+**Forms** (`.form`) — labels above fields, an optional-notes hint in muted text, invalid fields get a `--danger` border and an inline message; a refusal from the server appears as an error banner above the fields and the button becomes usable again.
 
 **Applications list** — a plain table: company (the link), role, status, applied date (mono), and last update (relative, mono, muted, exact instant in `title`). The whole row is clickable. On narrow screens it scrolls horizontally inside `.table-scroll`.
 
@@ -232,4 +238,3 @@ Also absent: images, third themes, any CSS framework.
 ## 10. Undecided
 
 - **Mobile table.** The mockup keeps a plain table that scrolls horizontally. Stacked cards can break table semantics for screen readers, so add them only if testing on a phone-width viewport shows a plain table does not fit (five columns now, including last update).
-- **Plex variable font.** Section 3 says "variable, weights 400–600" but a variable woff2 for IBM Plex Sans is unconfirmed. If none exists, use three static files (400, 500, 600).
