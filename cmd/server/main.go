@@ -78,20 +78,20 @@ func main() {
 	mux.Handle("GET /metrics", promhttp.Handler())
 
 	// CRUD handlers for Job Application
-	mux.HandleFunc("POST /job-applications", handler.CreateJobApplicationHandler(db))
-	mux.HandleFunc("GET /job-applications", handler.ListJobApplicationsHandler(db))
-	mux.HandleFunc("GET /job-applications/{id}", handler.GetJobApplicationHandler(db))
-	mux.HandleFunc("PATCH /job-applications/{id}", handler.UpdateJobApplicationHandler(db))
-	mux.HandleFunc("DELETE /job-applications/{id}", handler.DeleteJobApplicationHandler(db))
+	mux.HandleFunc("POST /api/job-applications", handler.CreateJobApplicationHandler(db))
+	mux.HandleFunc("GET /api/job-applications", handler.ListJobApplicationsHandler(db))
+	mux.HandleFunc("GET /api/job-applications/{id}", handler.GetJobApplicationHandler(db))
+	mux.HandleFunc("PATCH /api/job-applications/{id}", handler.UpdateJobApplicationHandler(db))
+	mux.HandleFunc("DELETE /api/job-applications/{id}", handler.DeleteJobApplicationHandler(db))
 
 	// Handlers for Applications events
-	mux.HandleFunc("POST /job-applications/{id}/events", handler.CreateApplicationEventHandler(db))
-	mux.HandleFunc("DELETE /job-applications/{id}/events/{event_id}", handler.DeleteApplicationEventHandler(db))
+	mux.HandleFunc("POST /api/job-applications/{id}/events", handler.CreateApplicationEventHandler(db))
+	mux.HandleFunc("DELETE /api/job-applications/{id}/events/{event_id}", handler.DeleteApplicationEventHandler(db))
 
 	// Handlers for Aggregation/Stats
-	mux.HandleFunc("GET /stats/summary", handler.GetFunnelSummaryHandler(db))
-	mux.HandleFunc("GET /stats/flow", handler.GetApplicationFlowHandler(db))
-	mux.HandleFunc("GET /stats/status-breakdown", handler.GetStatusBreakdownHandler(db))
+	mux.HandleFunc("GET /api/stats/summary", handler.GetFunnelSummaryHandler(db))
+	mux.HandleFunc("GET /api/stats/flow", handler.GetApplicationFlowHandler(db))
+	mux.HandleFunc("GET /api/stats/status-breakdown", handler.GetStatusBreakdownHandler(db))
 
 	handlerChain := middleware.RequestID(middleware.Logging(mux))
 

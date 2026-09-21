@@ -74,3 +74,18 @@ suite now catches the same class of bug against a real database — one step lat
 sqlc would, but the gap that used to justify the migration effort mostly closed once
 tests existed. For a project this scale, not worth the migration on top of that. Also
 sidesteps fighting sqlc's static-query model once M2's search/filter needs land.
+
+## Operations
+
+### API lives under `/api`
+
+Job-application and stats routes are mounted at `/api/...`. `/healthz`, `/readyz` and
+`/metrics` stay unprefixed.
+
+**Why:** the frontend is served from `/` by the same binary. Without a prefix the API and
+the static files share one namespace: a mistyped API path falls through to the file
+server and returns a plain-text 404 instead of JSON, and a browser visiting
+`/job-applications` gets raw JSON. Done before any client existed, when it cost a few
+route lines; later it would also break every `fetch()` call. Probes and Prometheus expect
+the operational endpoints at conventional paths, so those are left alone. Prometheus
+`route` labels change to include `/api`.
