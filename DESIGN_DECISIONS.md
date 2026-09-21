@@ -89,3 +89,16 @@ server and returns a plain-text 404 instead of JSON, and a browser visiting
 route lines; later it would also break every `fetch()` call. Probes and Prometheus expect
 the operational endpoints at conventional paths, so those are left alone. Prometheus
 `route` labels change to include `/api`.
+
+### Server timeouts, graceful shutdown, body limit
+
+`main.go` builds an explicit `http.Server` (`ReadHeaderTimeout` 5s, `ReadTimeout` 10s,
+`WriteTimeout` 15s, `IdleTimeout` 60s), stops on `SIGINT`/`SIGTERM` via
+`srv.Shutdown` with an 8s deadline, and closes the DB pool afterwards. A middleware
+(`MaxBodyBytes`, 1 MiB) caps request bodies; handlers answer an over-limit body with `413`.
+
+**Why:** bare `http.ListenAndServe` has no timeouts, so a stalled client holds a
+connection forever, and it dies mid-request on `docker compose stop`. The shutdown
+deadline is below Docker's default 10s SIGKILL grace so the process exits cleanly first.
+The body limit lives in middleware so it covers every route, including future ones. 1 MiB
+is far above any real payload (a few KB of notes) while still bounding memory use.

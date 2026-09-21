@@ -33,7 +33,7 @@ func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 
 		var req createJobApplicationRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid request body")
+			writeInvalidBody(w, err)
 			return
 		}
 
@@ -197,7 +197,7 @@ func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 
 		var req updateJobApplicationRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid request body")
+			writeInvalidBody(w, err)
 			return
 		}
 

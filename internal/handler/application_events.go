@@ -38,7 +38,7 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 
 		var req createApplicationEventRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeError(w, http.StatusBadRequest, "invalid request body")
+			writeInvalidBody(w, err)
 			return
 		}
 

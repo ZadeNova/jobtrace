@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	jobtracedb "github.com/ZadeNova/jobtrace/internal/db"
+	"github.com/ZadeNova/jobtrace/internal/middleware"
 )
 
 func TestCreateJobApplicationHandler(t *testing.T) {
@@ -90,5 +91,30 @@ func TestListJobApplicationsHandler_InvalidPagination(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want %d", query, rec.Code, http.StatusBadRequest)
 		}
+	}
+}
+
+func TestCreateJobApplicationHandler_BodyTooLarge(t *testing.T) {
+	handler := middleware.MaxBodyBytes(32)(CreateJobApplicationHandler(testDB))
+
+	body := `{"company":"Acme","role_title":"SRE","notes":"` + strings.Repeat("x", 100) + `"}`
+	req := httptest.NewRequest("POST", "/api/job-applications", strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("status = %d, want %d", rec.Code, http.StatusRequestEntityTooLarge)
+	}
+}
+
+func TestCreateJobApplicationHandler_MalformedBody(t *testing.T) {
+	handler := CreateJobApplicationHandler(testDB)
+
+	req := httptest.NewRequest("POST", "/api/job-applications", strings.NewReader(`{not json`))
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
 }

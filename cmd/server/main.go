@@ -3,9 +3,13 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -16,6 +20,13 @@ import (
 	"github.com/ZadeNova/jobtrace/internal/middleware"
 	_ "github.com/lib/pq"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+)
+
+const (
+	maxBodyBytes = 1 << 20 // 1 MiB; real payloads are a few hundred bytes to a few KB of notes
+
+	// Docker sends SIGKILL 10s after SIGTERM by default, so finish before that.
+	shutdownTimeout = 8 * time.Second
 )
 
 func healthzHandler(w http.ResponseWriter, r *http.Request) {
@@ -93,11 +104,43 @@ func main() {
 	mux.HandleFunc("GET /api/stats/flow", handler.GetApplicationFlowHandler(db))
 	mux.HandleFunc("GET /api/stats/status-breakdown", handler.GetStatusBreakdownHandler(db))
 
-	handlerChain := middleware.RequestID(middleware.Logging(mux))
+	handlerChain := middleware.RequestID(middleware.Logging(middleware.MaxBodyBytes(maxBodyBytes)(mux)))
 
-	log.Println("Starting server on :8080")
-	if err := http.ListenAndServe(":8080", handlerChain); err != nil {
-		log.Fatalf("Server failed: %v", err)
+	srv := &http.Server{
+		Addr:              ":8080",
+		Handler:           handlerChain,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	serverErr := make(chan error, 1)
+	go func() {
+		log.Println("Starting server on :8080")
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			serverErr <- err
+		}
+	}()
+
+	select {
+	case err := <-serverErr:
+		log.Fatalf("Server failed: %v", err)
+	case <-ctx.Done():
+	}
+
+	// Restore default signal handling so a second Ctrl+C force-quits a stuck shutdown.
+	stop()
+	log.Println("Shutting down, waiting for in-flight requests to finish")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("Graceful shutdown did not complete: %v", err)
+	}
+
+	log.Println("Server stopped")
 }
