@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 )
 
 func TestCreateJobApplication(t *testing.T) {
@@ -236,5 +237,32 @@ func TestListJobApplications_Pagination(t *testing.T) {
 	}
 	if len(page3) != 0 || total != 3 {
 		t.Errorf("past-the-end page: len = %d, total = %d, want 0 and 3", len(page3), total)
+	}
+}
+
+func TestJobApplicationsAppliedAtDefaultIsSGT(t *testing.T) {
+	tx, err := testDB.Begin()
+	if err != nil {
+		t.Fatalf("beginning transaction: %v", err)
+	}
+	defer tx.Rollback()
+
+	// The default must not depend on the session timezone. Honolulu is 18 hours behind
+	// Singapore, so CURRENT_DATE would disagree with the Singapore date most of the time.
+	if _, err := tx.Exec(`SET LOCAL timezone = 'Pacific/Honolulu'`); err != nil {
+		t.Fatalf("setting session timezone: %v", err)
+	}
+
+	var appliedAt, sgtToday time.Time
+	err = tx.QueryRow(
+		`INSERT INTO job_applications (company, role_title) VALUES ('SGT Default Co', 'Role')
+		 RETURNING applied_at, (now() AT TIME ZONE 'Asia/Singapore')::date`,
+	).Scan(&appliedAt, &sgtToday)
+	if err != nil {
+		t.Fatalf("inserting job application: %v", err)
+	}
+
+	if got, want := appliedAt.Format("2006-01-02"), sgtToday.Format("2006-01-02"); got != want {
+		t.Errorf("applied_at = %s, want the Singapore date %s", got, want)
 	}
 }

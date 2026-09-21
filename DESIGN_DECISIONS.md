@@ -75,6 +75,20 @@ sqlc would, but the gap that used to justify the migration effort mostly closed 
 tests existed. For a project this scale, not worth the migration on top of that. Also
 sidesteps fighting sqlc's static-query model once M2's search/filter needs land.
 
+### `applied_at` defaults to the Singapore date
+
+Migration `000004` sets `applied_at`'s default to `(now() AT TIME ZONE 'Asia/Singapore')::date`
+instead of `CURRENT_DATE`.
+
+**Why:** `CURRENT_DATE` uses the connection's timezone, which is UTC in the container, so an
+application created between 00:00 and 08:00 SGT was stamped with the previous day. A calendar
+date is a business rule, so the timezone is named explicitly in the schema (like the
+`updated_at` trigger and the round index) instead of hidden in a server or connection
+setting that differs between machines, CI and Docker. Instants stay in UTC (`timestamptz`);
+only this derived date carries the timezone. The API cannot set `applied_at`, so any wrong
+existing rows can be recomputed exactly from `created_at`. A test inserts under a different
+session timezone and checks the result, and fails against the old default.
+
 ## Operations
 
 ### API lives under `/api`

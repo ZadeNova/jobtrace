@@ -1,0 +1,2 @@
+ALTER TABLE job_applications
+    ALTER COLUMN applied_at SET DEFAULT CURRENT_DATE;
