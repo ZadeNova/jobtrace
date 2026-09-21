@@ -1,0 +1,60 @@
+# JobTrace
+
+A job application tracker I built for fun, to learn the basics.
+
+I wanted to see how a Go backend is put together, and how observability works: what
+metrics, logs and traces are, and what tools people use for them. A job tracker gave me
+something small enough to finish and real enough to use.
+
+You can add applications, log status changes over time (interview rounds, offer, rejected,
+withdrawn, ghosted), filter the list, and open a stats page with a Sankey diagram of how
+applications moved between stages.
+
+It has some downsides. It's a single-user app with no accounts, since doing multi-user
+properly would be overkill for something I'm building to learn. There's also no
+concurrency in it, and that's what Go is best at. And Postgres plus this much monitoring
+is more than one user needs, but that was the point.
+
+## What's in it
+
+Go with only `net/http`, Postgres through `database/sql`, and a frontend in plain
+HTML, CSS and JavaScript with Alpine.js and Plotly. No build step, no Node. It all runs
+in Docker Compose.
+
+For observability there's Prometheus for metrics, JSON logs that Alloy ships to Loki, and
+Grafana on top. Traces (OpenTelemetry and Tempo) aren't done yet.
+
+Why I picked things the way I did is in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
+
+## Not finished
+
+Traces, the dashboards (I still need to work out what's worth showing), and putting it on
+the Raspberry Pi I want to run it on. [Operations-Gaps.md](Operations-Gaps.md) lists the
+rough edges and [Phase_3.MD](Phase_3.MD) has the order I'm doing things in.
+
+## Running it
+
+You need Docker.
+
+```
+cp .env.example .env
+docker compose up -d --build
+```
+
+Then open http://localhost:8080. Grafana is on port 3000 and Prometheus on 9090.
+`docker/seed-dev.sql` has example data for a separate demo database, and the comment at
+the top says how to use it.
+
+## Tests
+
+They use a real Postgres:
+
+```
+docker compose up -d postgres
+go test -race -p 1 ./...
+```
+
+`-p 1` runs one package at a time. They share a database and some tests compare row
+counts, so running them together makes them flaky.
+
+The UI is described in [frontend.md](frontend.md) and [design.md](design.md).
