@@ -16,7 +16,28 @@ loki.source.docker "default" {
   host       = "unix:///var/run/docker.sock"
   targets    = discovery.relabel.containers.output
   labels     = {"job" = "docker"}
+  forward_to = [loki.process.app.receiver]
+}
+
+// Only the app writes JSON (Postgres, Grafana and the rest log plain text), so the parsing
+// is limited to its container and every other container's lines pass through untouched.
+// Only `level` becomes a label: it has a handful of values. request_id is unique per request,
+// so as a label it would create a Loki stream per request; it stays in the JSON body and is
+// queried with: {container="jobtrace-app"} | json | request_id="<id>"
+loki.process "app" {
   forward_to = [loki.write.default.receiver]
+
+  stage.match {
+    selector = "{container=\"jobtrace-app\"}"
+
+    stage.json {
+      expressions = { level = "level" }
+    }
+
+    stage.labels {
+      values = { level = "" }
+    }
+  }
 }
 
 loki.write "default" {
