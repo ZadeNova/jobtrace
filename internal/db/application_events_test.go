@@ -186,3 +186,50 @@ func TestDeleteApplicationEvent_OnlyEvent(t *testing.T) {
 		t.Errorf("err = %v, want ErrEventNotDeletable", err)
 	}
 }
+
+// occurred_at defaults to the transaction timestamp, so events written together can share
+// it exactly. When that happens the timeline's last event, the summary view's current
+// status and the event DeleteApplicationEvent accepts must still agree.
+func TestEventOrderTiebreakOnEqualTimestamps(t *testing.T) {
+	app, err := CreateJobApplication(testDB, "Tiebreak Co", "Backend Engineer", nil)
+	if err != nil {
+		t.Fatalf("CreateJobApplication returned error: %v", err)
+	}
+	t.Cleanup(func() {
+		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
+	})
+
+	// Two extra events sharing one timestamp with the initial "applied" event.
+	var secondID, thirdID int64
+	err = testDB.QueryRow(
+		`WITH ts AS (SELECT occurred_at FROM application_events WHERE job_application_id = $1)
+		 INSERT INTO application_events (job_application_id, status, occurred_at)
+		 SELECT $1, s.status, ts.occurred_at
+		 FROM ts, (VALUES ('rejected'), ('ghosted')) AS s(status)
+		 RETURNING id`, app.ID,
+	).Scan(&secondID)
+	if err != nil {
+		t.Fatalf("inserting tied events: %v", err)
+	}
+	if err := testDB.QueryRow(
+		`SELECT max(id) FROM application_events WHERE job_application_id = $1`, app.ID,
+	).Scan(&thirdID); err != nil {
+		t.Fatalf("querying newest event id: %v", err)
+	}
+
+	detail, err := GetJobApplication(testDB, app.ID)
+	if err != nil {
+		t.Fatalf("GetJobApplication returned error: %v", err)
+	}
+	if got := detail.Events[len(detail.Events)-1].ID; got != thirdID {
+		t.Errorf("last event in timeline = %d, want %d", got, thirdID)
+	}
+	if detail.CurrentStatus == nil || *detail.CurrentStatus != "ghosted" {
+		t.Errorf("current status = %v, want ghosted", detail.CurrentStatus)
+	}
+
+	// The event the timeline shows last is the one the server lets you delete.
+	if err := DeleteApplicationEvent(testDB, app.ID, thirdID); err != nil {
+		t.Errorf("deleting the timeline's last event returned error: %v", err)
+	}
+}

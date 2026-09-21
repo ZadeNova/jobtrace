@@ -153,7 +153,7 @@ func GetJobApplication(db *sql.DB, id int64) (JobApplicationDetail, error) {
 
 	rows, err := db.Query(
 		`SELECT id, job_application_id, status, round_number, occurred_at, notes
-		 FROM application_events WHERE job_application_id = $1 ORDER BY occurred_at`, id,
+		 FROM application_events WHERE job_application_id = $1 ORDER BY occurred_at, id`, id,
 	)
 	if err != nil {
 		return JobApplicationDetail{}, fmt.Errorf("querying application events: %w", err)

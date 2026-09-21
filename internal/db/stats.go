@@ -59,6 +59,7 @@ func GetApplicationFlow(db *sql.DB) ([]FlowEdge, error) {
 	rows, err := db.Query(`
 		WITH labeled_events AS (
 			SELECT
+				id,
 				job_application_id,
 				occurred_at,
 				CASE
@@ -72,7 +73,7 @@ func GetApplicationFlow(db *sql.DB) ([]FlowEdge, error) {
 			SELECT from_stage, to_stage, COUNT(*) AS count
 			FROM (
 				SELECT
-					LAG(stage) OVER (PARTITION BY job_application_id ORDER BY occurred_at) AS from_stage,
+					LAG(stage) OVER (PARTITION BY job_application_id ORDER BY occurred_at, id) AS from_stage,
 					stage AS to_stage
 				FROM labeled_events
 			) transitions
