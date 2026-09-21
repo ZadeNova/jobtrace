@@ -91,6 +91,7 @@ func main() {
 	// Handlers for Aggregation/Stats
 	mux.HandleFunc("GET /stats/summary", handler.GetFunnelSummaryHandler(db))
 	mux.HandleFunc("GET /stats/flow", handler.GetApplicationFlowHandler(db))
+	mux.HandleFunc("GET /stats/status-breakdown", handler.GetStatusBreakdownHandler(db))
 
 	handlerChain := middleware.RequestID(middleware.Logging(mux))
 

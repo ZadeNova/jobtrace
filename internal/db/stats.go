@@ -14,6 +14,11 @@ type FunnelSummary struct {
 	OfferRateOfInterviews float64 `json:"offer_rate_of_interviews"`
 }
 
+type StatusCount struct {
+	Status string `json:"status"`
+	Count  int    `json:"count"`
+}
+
 type FlowEdge struct {
 	From  string `json:"from"`
 	To    string `json:"to"`
@@ -86,4 +91,32 @@ func GetApplicationFlow(db *sql.DB) ([]FlowEdge, error) {
 	}
 
 	return edges, nil
+}
+
+func GetStatusBreakdown(db *sql.DB) ([]StatusCount, error) {
+	rows, err := db.Query(`
+		SELECT current_status, COUNT(*) AS count
+		FROM job_application_summary
+		WHERE current_status IS NOT NULL
+		GROUP BY current_status
+		ORDER BY count DESC, current_status
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("querying status breakdown: %w", err)
+	}
+	defer rows.Close()
+
+	counts := []StatusCount{}
+	for rows.Next() {
+		var c StatusCount
+		if err := rows.Scan(&c.Status, &c.Count); err != nil {
+			return nil, fmt.Errorf("scanning status count: %w", err)
+		}
+		counts = append(counts, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating status counts: %w", err)
+	}
+
+	return counts, nil
 }

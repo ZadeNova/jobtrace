@@ -34,3 +34,16 @@ func GetApplicationFlowHandler(db *sql.DB) http.HandlerFunc {
 		writeJSON(w, http.StatusOK, edges)
 	}
 }
+
+func GetStatusBreakdownHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		counts, err := jobtracedb.GetStatusBreakdown(db)
+		if err != nil {
+			log.Printf("get_status_breakdown_handler failed: %v", err)
+			writeError(w, http.StatusInternalServerError, "failed to get status breakdown")
+			return
+		}
+
+		writeJSON(w, http.StatusOK, counts)
+	}
+}
