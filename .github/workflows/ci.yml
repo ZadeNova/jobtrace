@@ -52,5 +52,7 @@ jobs:
       - name: Create test database
         run: PGPASSWORD=changeme psql -h localhost -U jobtrace -d jobtrace -c "CREATE DATABASE jobtrace_test"
 
+      # -p 1: the db and handler packages share one test database, so running them at the
+      # same time makes the count-comparing tests flaky. -race guards the concurrent code.
       - name: Test
-        run: go test ./...
+        run: go test -race -p 1 ./...
