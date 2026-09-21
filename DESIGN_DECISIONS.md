@@ -141,3 +141,21 @@ need a rebuild per CSS change. There is no build step to fingerprint filenames, 
 (revalidate every load, 304 when unchanged) stops stale files without hashing. The JSON 404
 is the practical payoff of the `/api` prefix: a mistyped API path no longer falls through to
 the file server. A wrong method on a known API path still returns `405`.
+
+## M3
+
+### Logs are JSON on stdout; only `level` is a Loki label
+
+The app logs through `slog`'s JSON handler (set first in `main()`, so the `log` package's
+output is JSON too) and Alloy parses it in a `loki.process` stage limited to the app's
+container. `level` becomes a Loki label; `request_id` stays in the JSON body and is queried
+as `{container="jobtrace-app"} | json | request_id="<id>"`. Postgres, Grafana and the other
+containers log plain text and pass through unparsed.
+
+**Why:** `Phase_3.MD` originally called `request_id` the correlation *label*. A label value
+that is unique per request creates a new Loki stream per request, the standard
+high-cardinality mistake that bloats the index and slows queries. `level` has a handful of
+values, so it is safe and useful to filter on. Querying `request_id` from the body costs a
+JSON parse at query time, which is negligible at this volume, and it does not depend on
+Loki's structured-metadata support. Fatal startup errors are `slog.Error` plus `os.Exit(1)`
+rather than `log.Fatalf`, so they are logged at ERROR, not INFO.

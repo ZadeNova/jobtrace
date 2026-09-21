@@ -13,7 +13,8 @@ later step.
 2. **Loki** — ship the app's `slog` logs to it via **Grafana Alloy** (the log-shipping
    agent; originally planned as Promtail, swapped out after Promtail's EOL). Switch the
    app's log output to JSON so Alloy can parse fields into Loki labels, then add Loki as
-   a second Grafana datasource. `request_id` is the queryable correlation label for now;
+   a second Grafana datasource. `request_id` is the queryable correlation field for now (a field in the JSON body,
+   not a Loki label; see `DESIGN_DECISIONS.md`);
    `trace_id`/`span_id` correlation is deferred to checkpoint 3, once real spans exist.
    No changes needed to checkpoint 1's Prometheus/Grafana pieces.
 

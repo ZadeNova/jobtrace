@@ -33,7 +33,9 @@ checked out until closed and closing it also closes the `*sql.DB` it was given.
 Fixed by the `logError` helper in `internal/handler/response.go`, which every handler now
 uses instead of `log.Printf`. It logs via `slog` with the request ID from
 `middleware.RequestIDFromContext`, so the reference the UI shows on a 500 finds the error
-line. Still to do in M3: switch the slog output to the JSON handler for Alloy.
+line. The output is now JSON too (`main.go` sets the JSON handler and no `log.*` calls
+remain), and Alloy parses it into Loki. Checked end to end: a forced 500's `X-Request-Id`
+finds both its request line and its error line in Loki.
 The original description is kept below.
 
 - **Where:** `log.Printf` in `internal/handler/*.go` and `cmd/server/main.go`; `slog` in
