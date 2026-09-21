@@ -35,7 +35,7 @@ func TestMain(m *testing.M) {
 		log.Fatalf("failed to open test db: %v", err)
 	}
 
-	if err := RunMigrations(testDB, "../../migrations"); err != nil {
+	if err := RunMigrations(dsn, "../../migrations"); err != nil {
 		log.Fatalf("failed to run migrations on test db: %v", err)
 	}
 

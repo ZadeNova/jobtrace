@@ -25,6 +25,11 @@ import (
 const (
 	maxBodyBytes = 1 << 20 // 1 MiB; real payloads are a few hundred bytes to a few KB of notes
 
+	// Postgres connections cost memory on a small shared machine, and the busiest page
+	// (Stats) needs three at once, so a small fixed pool is plenty for one user.
+	maxOpenConns    = 5
+	connMaxLifetime = 30 * time.Minute
+
 	// Docker sends SIGKILL 10s after SIGTERM by default, so finish before that.
 	shutdownTimeout = 8 * time.Second
 )
@@ -70,16 +75,21 @@ func main() {
 		cfg.PostgresHost, cfg.PostgresPort, cfg.PostgresUser, cfg.PostgresPassword, cfg.PostgresDB,
 	)
 
+	// Migrations get a connection of their own, closed before the app's pool is opened.
+	err = jobtracedb.RunMigrations(dsn, "migrations")
+	if err != nil {
+		log.Fatalf("failed to run migration: %v", err)
+	}
+
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
 		log.Fatalf("Failed to open db: %v", err)
 	}
 	defer db.Close()
 
-	err = jobtracedb.RunMigrations(db, "migrations")
-	if err != nil {
-		log.Fatalf("failed to run migration: %v", err)
-	}
+	db.SetMaxOpenConns(maxOpenConns)
+	db.SetMaxIdleConns(maxOpenConns)
+	db.SetConnMaxLifetime(connMaxLifetime)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthzHandler)
