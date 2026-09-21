@@ -9,7 +9,9 @@ matters, and a suggested fix. Most of the operational ones fit naturally alongsi
 
 Fixed in `cmd/server/main.go`, `internal/middleware/body_limit.go` and
 `internal/handler/response.go`. The original description is kept below for reference.
-Not done: `db.SetMaxOpenConns` / `SetConnMaxLifetime`.
+The DB pool is now capped too (5 connections, 30 minute lifetime; see `main.go`), and
+migrations run on a connection of their own, because golang-migrate keeps one connection
+checked out until closed and closing it also closes the `*sql.DB` it was given.
 
 - **Where:** `cmd/server/main.go` (`http.ListenAndServe`), all handlers that call
   `json.NewDecoder(r.Body).Decode`.
@@ -136,7 +138,9 @@ stays as a backstop. The original description is kept below.
   `ORDER BY occurred_at DESC, id DESC`, and the two Go queries now order by
   `occurred_at, id`. Covered by `TestEventOrderTiebreakOnEqualTimestamps`.
 
-### 11. CI does not run tests serially or with the race detector
+### 11. CI does not run tests serially or with the race detector — FIXED
+
+CI now runs `go test -race -p 1 ./...`. The original description is kept below.
 
 - **Where:** `.github/workflows/ci.yml` (`go test ./...`).
 - **Problem:** item 8's flake is still live in CI — the `db` and `handler` packages run
@@ -145,14 +149,17 @@ stays as a backstop. The original description is kept below.
 
 ### 12. Frontend items found in the same review
 
-- Server validation messages are shown to the user verbatim, so the UI can display API
-  field names (e.g. "company and role_title are required"). Either make the server's
-  messages user-facing or map them in `describeError`.
-- `frontend.md` mandates `x-cloak` and `style.css` defines it, but nothing uses it. The
-  visible symptom is the theme toggle reading "Dark theme" until Alpine boots.
-- Write calls (`createEvent`, `updateApplication`, `deleteApplication`) take no
-  `AbortSignal` and no timeout, so a hung request leaves the button on "Saving…".
-- `http.FileServer` serves browsable directory listings at `/fonts/` and `/vendor/`.
+- Server validation messages are shown to the user verbatim. **Downgraded, not fixed:**
+  the form checks required fields first and IDs and statuses come from routes and
+  dropdowns, so the messages a user can actually reach ("job application not found", the
+  409 on deleting an event) read fine.
+- `x-cloak` was documented but unused, so the theme toggle briefly showed the wrong label
+  before Alpine started — FIXED, the button is now cloaked.
+- Write calls took no `AbortSignal` and no timeout, so a dropped network left the button on
+  "Saving…" — FIXED: every request in `api.js` now gives up after 15 seconds and reports the
+  server as unreachable. A write that timed out may still have reached the server.
+- `http.FileServer` served browsable directory listings at `/fonts/` and `/vendor/` — FIXED,
+  directory paths other than `/` are now a 404.
 - Duplication worth knowing about, none of it worth fixing yet: ID parsing repeated in five
   handlers, `TestMain` duplicated verbatim in two packages (both ignoring
   `cfg.PostgresHost`), the applications table markup in both Overview and the list, and the
