@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -49,7 +49,7 @@ func readyzHandler(db *sql.DB) http.HandlerFunc {
 		err := db.PingContext(ctx)
 
 		if err != nil {
-			log.Printf("readyz: db ping failed %v", err)
+			slog.Error("readyz: db ping failed", "error", err)
 			w.WriteHeader(http.StatusServiceUnavailable)
 			w.Write([]byte("not ready"))
 
@@ -62,14 +62,19 @@ func readyzHandler(db *sql.DB) http.HandlerFunc {
 
 func main() {
 
+	// JSON on stdout so Alloy can parse the fields into Loki. Set first, so every line the
+	// process writes (including the log package's) is JSON.
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+
 	if err := godotenv.Load(); err != nil {
-		log.Println("no .env file found, relying on real environment variables")
+		slog.Info("no .env file found, relying on real environment variables")
 	}
 
 	cfg, err := config.Load()
 
 	if err != nil {
-		log.Fatalf("Failed to retrieve credentials: %v", err)
+		slog.Error("failed to retrieve credentials", "error", err)
+		os.Exit(1)
 	}
 
 	dsn := fmt.Sprintf(
@@ -80,12 +85,14 @@ func main() {
 	// Migrations get a connection of their own, closed before the app's pool is opened.
 	err = jobtracedb.RunMigrations(dsn, "migrations")
 	if err != nil {
-		log.Fatalf("failed to run migration: %v", err)
+		slog.Error("failed to run migrations", "error", err)
+		os.Exit(1)
 	}
 
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
-		log.Fatalf("Failed to open db: %v", err)
+		slog.Error("failed to open db", "error", err)
+		os.Exit(1)
 	}
 	defer db.Close()
 
@@ -136,7 +143,7 @@ func main() {
 
 	serverErr := make(chan error, 1)
 	go func() {
-		log.Println("Starting server on :8080")
+		slog.Info("starting server", "addr", srv.Addr)
 		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			serverErr <- err
 		}
@@ -144,19 +151,20 @@ func main() {
 
 	select {
 	case err := <-serverErr:
-		log.Fatalf("Server failed: %v", err)
+		slog.Error("server failed", "error", err)
+		os.Exit(1)
 	case <-ctx.Done():
 	}
 
 	// Restore default signal handling so a second Ctrl+C force-quits a stuck shutdown.
 	stop()
-	log.Println("Shutting down, waiting for in-flight requests to finish")
+	slog.Info("shutting down, waiting for in-flight requests to finish")
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		log.Printf("Graceful shutdown did not complete: %v", err)
+		slog.Error("graceful shutdown did not complete", "error", err)
 	}
 
-	log.Println("Server stopped")
+	slog.Info("server stopped")
 }
