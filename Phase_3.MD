@@ -26,7 +26,7 @@ later step.
 
 **M3 is done once all three checkpoints above work end to end.**
 
-4. **Frontend** — build per `frontend-brief.md`, so the project is actually usable
+4. **Frontend** — build per `frontend.md`, so the project is actually usable
    day to day. Real personal usage from here on generates real traffic through the
    observability stack built in steps 1-3, instead of relying on synthetic filler.
 

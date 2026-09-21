@@ -1,0 +1,214 @@
+# JobTrace — Design System
+
+Visual source of truth for the frontend. Product scope, screens, flows and implementation
+rules live in `frontend.md`; this file covers how it looks. If a value isn't here, reuse an
+existing one before adding a new one, and update this file in the same change as any CSS edit.
+
+Adapted from the Recall-DSA design system. Unlike that project, this one is static HTML +
+Alpine.js + `fetch()` — no server-rendered templates, no htmx.
+
+- All CSS lives in `web/static/style.css` (see the file split in `frontend.md`). No framework, no build step.
+- Component CSS references **semantic tokens only** — never raw `--color-*` values or hex codes.
+- Status: this is a **spec for code not yet written**. Values marked "proposed" may change once real screens exist; update this file when they do.
+
+---
+
+## 1. Themes
+
+Two themes, switched by `data-theme` on `<html>`:
+
+| Theme | Palette |
+|---|---|
+| Light | Rose Pine Dawn |
+| Dark | Rose Pine Moon |
+
+- **Default:** follows `prefers-color-scheme`. A toggle in the nav overrides it and stores `light` or `dark` in `localStorage` (`jobtrace-theme`). Wrap storage access in try/catch — it can throw.
+- **No flash on load:** a tiny inline `<script>` in `<head>`, before the stylesheet, reads the stored value and sets `data-theme` before first paint.
+- **CSS shape:** the palette is declared on `:root` (light), again inside `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { … } }`, and again on `:root[data-theme="dark"]`. The duplication is unavoidable in plain CSS; keep the two dark blocks identical.
+- Adding a theme = redefining the raw palette only. No component CSS changes.
+
+## 2. Colors
+
+### 2.1 Raw palette (`--color-*`, swapped per theme)
+
+Stock Rose Pine values except the ones in bold, adjusted so text meets WCAG AA (4.5:1). See 2.4.
+
+| Token | Light (Dawn) | Dark (Moon) |
+|---|---|---|
+| `--color-base` | `#faf4ed` | `#232136` |
+| `--color-surface` | `#fffaf3` | `#2a273f` |
+| `--color-text` | `#464261` | `#e0def4` |
+| `--color-subtle` | **`#6b6785`** (stock `#797593`) | **`#9a96b3`** (stock `#908caa`) |
+| `--color-love` (red) | **`#a3536c`** (stock `#b4637a`) | `#eb6f92` |
+| `--color-gold` (amber) | `#ea9d34` | `#f6c177` |
+| `--color-rose` (pink) | `#d7827e` | `#ea9a97` |
+| `--color-pine` (blue) | `#286983` | **`#4f9fc0`** (stock `#3e8fb0`) |
+| `--color-foam` (teal) | `#56949f` | `#9ccfd8` |
+| `--color-iris` (purple) | `#907aa9` | `#c4a7e7` |
+| `--color-highlight-low` | `#f4ede8` | `#2a283e` |
+| `--color-highlight-med` | `#dfdad9` | `#44415a` |
+| `--color-on-accent` | `#faf4ed` | **`#191724`** |
+
+Stock `overlay`, `muted` and `highlight-high` are left out: nothing references them.
+
+### 2.2 Semantic tokens (defined once on `:root`, never per-theme)
+
+| Token | → Raw | Used for |
+|---|---|---|
+| `--bg` | `base` | Page background |
+| `--surface-bg` | `surface` | Cards, inputs, hover fill on nav/secondary buttons |
+| `--text` | `text` | Body text |
+| `--muted-text` | `subtle` | Meta, subtitles, hints, table headers |
+| `--border` | `highlight-med` | Decorative 1px borders and dividers |
+| `--border-control` | `subtle` | Borders of inputs and selects (boundary must be perceivable, 3:1) |
+| `--accent` | `pine` | Primary button fill, focus ring, notice accent |
+| `--link` | `pine` | Link text |
+| `--danger` | `love` | Errors, destructive button |
+| `--on-accent` | `on-accent` | Text on any solid `--accent` / `--danger` fill |
+| `--tag-bg` | `highlight-low` | Active nav link |
+| `--status-applied` | `subtle` | Status dot and chart colour |
+| `--status-interviewing` | `pine` | " |
+| `--status-offer` | `foam` | " |
+| `--status-rejected` | `love` | " |
+| `--status-withdrawn` | `rose` | " |
+| `--status-ghosted` | `gold` | " |
+
+### 2.3 Colour rules
+
+- **Status colour never carries meaning alone.** The dot is always paired with the status text; charts label values directly or via tooltip, never legend-only. (Gold and rose dots are below 3:1 in the light theme; the text label is what makes them acceptable.)
+- **Selected/active** = solid `--accent` fill with `--on-accent` text.
+- No shadows, gradients or alpha colours. Opacity is used only for disabled controls.
+
+### 2.4 Verified contrast (WCAG ratios, computed from the values above)
+
+| Pair | Light | Dark |
+|---|---|---|
+| `--text` on surface / bg | 9.1 / 8.7 | 10.9 / 11.9 |
+| `--muted-text` on surface / bg | 5.2 / 4.9 | 5.1 / 5.5 |
+| `--link` on surface / bg / tag-bg | 5.9 / 5.6 / 5.3 | 4.8 / 5.3 / 4.8 |
+| `--on-accent` on `--accent` | 5.6 | 5.9 |
+| `--on-accent` on `--danger` | 4.8 | 6.1 |
+| `--danger` as text on surface | 5.0 | 4.9 |
+| `--border-control` on surface | 5.2 | 5.1 |
+
+Re-run this check if any palette value changes. Decorative `--border` (about 1.3–1.6:1) is intentional and never used for a control boundary.
+
+## 3. Typography
+
+Fonts, self-hosted as woff2 in `web/static/fonts/`, `font-display: swap`:
+
+- `--font-sans`: `"IBM Plex Sans", system-ui, sans-serif` — variable, weights 400–600
+- `--font-mono`: `"IBM Plex Mono", ui-monospace, monospace` — weight 400
+
+Mono is for data and code: IDs, dates in tables, raw error text. Never for authored prose (notes are prose).
+
+Type scale (root font-size 16px; weights 400, 500, 600 only):
+
+| Token | Size | Used for |
+|---|---|---|
+| `--text-xs` | 0.75rem (12px) | Table headers, labels, hints |
+| `--text-sm` | 0.8125rem (13px) | Status labels, meta text, subtitles, pagination, secondary UI |
+| `--text-base` | 0.9375rem (15px) | Body, inputs, buttons |
+| `--text-lg` | 1.25rem (20px) | `h2`, figure values |
+| `--text-xl` | 1.75rem (28px) | `h1` |
+
+Numbers that line up in columns or sit side by side (dates, counts, rates, page numbers) use `font-variant-numeric: tabular-nums`. Line-height 1.5 for body, 1.25 for headings. `h1` 600, `h2` 600, brand 600, buttons 500, table headers 500. Notes/prose blocks preserve line breaks (`white-space: pre-wrap`).
+
+## 4. Spacing, radius, layout
+
+Tokens:
+
+- Spacing (4px base): `--space-1` 0.25rem, `--space-2` 0.5rem, `--space-3` 0.75rem, `--space-4` 1rem, `--space-6` 1.5rem, `--space-8` 2rem. Component padding and gaps use only these.
+- Radius: `--radius-sm` 4px (buttons, inputs), `--radius-md` 6px (panels, notices). Nothing is fully rounded.
+
+Layout:
+
+- **Page:** `max-width: 1200px; margin: var(--space-8) auto; padding-inline: var(--space-4)`. Never let the body scroll horizontally.
+- **Breakpoint:** one, at `640px`. Below it the applications table becomes stacked cards, multi-column form rows go single-column, and the nav wraps.
+- **Density:** this is a daily-use tool, so it is compact and table-first. Table cells use `padding: var(--space-2) var(--space-3)`; content is left-aligned, with no centered layouts.
+- **Primitives** (flex, `flex-wrap: wrap`): `.figures` (gap `--space-6`), `.field-row` (children `flex: 1; min-width: 220px`), `.filter-bar`, `.form-actions`, `.pagination` (space-between).
+- **Tables** (desktop): wrapped in `.table-scroll` (`overflow-x: auto`); left-aligned, top-aligned, 1px bottom borders only, no zebra, no vertical rules.
+- **Touch targets:** buttons and pagination controls are at least 2.5rem tall at the mobile breakpoint.
+
+## 5. Borders and surfaces
+
+- Two surface levels: page `--bg` and raised `--surface-bg`. No shadows.
+- Raised non-interactive surfaces (panels, notices) are borderless fills. Interactive and form surfaces (inputs, selects) are bordered with `--border-control`. Dividers use `--border`.
+- `.notice` has a 3px `--accent` left border.
+
+## 6. Components
+
+**Nav** — brand (links home) + links "Overview", "Applications" and "Stats" + theme toggle. Current page has `.nav-active` (`--tag-bg` fill, `--link` text). Links are `--text`, weight 500, no underline; hover fills `--surface-bg`. The toggle is a `<button>` with an accessible label ("Switch to dark theme").
+
+**Buttons** — primary (`--accent` fill, `--on-accent` text, no border), secondary (transparent, 1px `--border-control`), danger (`--danger` fill). 4px radius, weight 500. Disabled: `opacity: 0.5; cursor: not-allowed`.
+
+**Form controls** — `input`, `select`, `textarea`: 1px `--border-control`, `--radius-sm`, `--surface-bg` fill, `--text`. Every control has a visible `<label>`. Field errors appear inline beneath the field in `--danger`.
+
+**Panel** — `.section-card`: `--surface-bg` fill, `--radius-md`, `--space-4` padding. Used sparingly (e.g. around a chart); most content sits directly on `--bg`.
+
+**Figures** (`.figures`, Overview and Stats pages) — a plain inline row of values, not cards: each figure is a value (`--text-lg`, 600, tabular) over a label (`--text-sm`, `--muted-text`), no fill, no border. Wraps on narrow screens.
+
+**Status** (`.status`) — a leading 8px dot in `--status-<name>` followed by the label in `--text`, `--text-sm`/500. No background, border or rounded container. Interviewing reads "Interviewing · R2" using `current_round`.
+
+**Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line, the status indicator, date (mono), and notes (prose). The delete button appears only on the latest event when there is more than one, and is a small secondary button.
+
+**Applications list** — desktop: table (company, role, status, applied date, last updated). ≤640px: each row becomes a stacked card with the same fields; the whole card is the link.
+
+**Filter bar** — Company and Role text inputs, a status select, applied-after and applied-before date inputs, and a Clear button. Wraps.
+
+**Pagination** — "N applications" (`.meta`) left; "Page X of Y" with Previous/Next secondary buttons right, disabled at the ends. Page size is fixed at 20.
+
+**Messages**
+- `.error` (`--danger` text) for field and action errors; a full-width error banner with a Retry button for failed loads.
+- **Loading:** a `.meta` line ("Loading…") in place of the content, with `aria-busy="true"` on the region. No spinners, no skeletons in v1.
+- **Empty:** a plain paragraph in place of the table or chart, with a link to the next action ("No applications yet — add one").
+- **In flight:** a submitting button is disabled and its label changes ("Saving…").
+
+**Confirm** — native `confirm()` for deleting an application or an event in v1.
+
+**Charts (Plotly)**
+- Plotly cannot read CSS variables. Read the resolved token values with `getComputedStyle(document.documentElement)` when rendering and re-render when the theme changes.
+- Transparent paper and plot background, font family `--font-sans`, text colour `--text`, gridlines `--border`, `displaylogo: false`, `responsive: true`.
+- Sankey node colours and breakdown bar colours use the `--status-*` tokens. Interview-round nodes (`interviewing_round_N`) all use `--status-interviewing`.
+- Label values directly (or in the tooltip); do not rely on colour or a legend alone.
+
+## 7. Interaction states
+
+| State | Treatment |
+|---|---|
+| Hover, filled buttons | `filter: brightness(1.1)` |
+| Hover, nav links / secondary buttons | `--surface-bg` background |
+| Keyboard focus, everything | Global `:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }` |
+| Disabled | Opacity 0.5, `cursor: not-allowed` |
+| Active nav | `--tag-bg` fill + `--link` text |
+| Selected (segmented controls, if added) | Solid `--accent` fill with `--on-accent` text |
+
+**Motion** — inside `@media (prefers-reduced-motion: no-preference)` only:
+
+- Hover feedback: `filter` and `background-color`, 0.15s.
+- Theme change: the toggle adds a `theme-transition` class to `<html>` for about 250ms; while it is present, `background-color`, `color` and `border-color` transition over 0.2s. There is no permanent `transition` on `*`.
+- Nothing else animates in v1. No animation library.
+
+## 8. Anti-patterns
+
+This must not look like a generic SaaS template. Do not add:
+
+- Gradients, shadows, glass/blur effects, glow, or decorative background shapes.
+- Emoji, or an icon on every button or nav item. (There are no icons in v1.)
+- Tinted or fully rounded pill badges, or large uniform border radii.
+- A grid of big-number KPI tiles, sidebars, or a centered hero.
+- Greetings, exclamation marks, or marketing-style copy. Copy is plain and specific.
+- Generic font stacks (Inter, system-ui as the primary face) or more than the two families above.
+- Colour used for decoration. Colour marks status and the accent marks the primary action, focus and the current page; everything else is neutral.
+
+Also absent: images, third themes, any CSS framework.
+
+## 9. Rules for future frontend work
+
+1. Use semantic tokens; add a new one only when a new *purpose* appears, mapped onto an existing raw colour.
+2. Any new theme redefines the raw palette only, and re-runs the contrast check in 2.4.
+3. Reuse an existing component, size, spacing or radius token before adding one; record additions here.
+4. Colour is never the only carrier of meaning, and is never decorative.
+5. Any element with a custom `display` that is toggled via `hidden` needs its own `[hidden] { display: none }` rule. Elements toggled by Alpine's `x-show` before init need `[x-cloak] { display: none !important }`.
+6. New motion goes inside the `prefers-reduced-motion: no-preference` block.
+7. Control boundaries use `--border-control`; `--border` is decorative only.

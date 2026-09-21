@@ -39,9 +39,11 @@ a workaround silently.
 
 ## Frontend
 
-Scoped in `frontend-brief.md` (repo root) — read it in full before touching frontend code.
+Scoped in `frontend.md` (scope, screens, flows, implementation rules) and styled per
+`design.md` (themes, tokens, typography, components), both at the repo root — read both in full
+before touching frontend code, and update them in the same change as any frontend edit.
 
-- Plain HTML + CSS + vanilla JS. No React/Vue/JSX, no Node, no npm, no build step of any kind.
+- Plain HTML + CSS + vanilla JS. No React/Vue/JSX, no htmx, no Node, no npm, no build step of any kind.
 - Alpine.js (CDN `<script>`) for reactive state (list/detail/form views). Plotly.js (CDN
   `<script>`) for charts, including a Sankey view of application stages.
 - Static files served from `web/static/` by the same Go binary/port as the API
@@ -65,7 +67,7 @@ frontend needs) rather than deciding it or working around it silently.
 - `internal/middleware/` — cross-cutting request logic (request-ID, logging, later OTel).
 - `internal/config/` — loads env vars/settings into a typed struct once at startup.
 - `web/static/` — frontend static assets (HTML/CSS/JS), served directly by `http.FileServer`.
-  No build step, no Node — see `frontend-brief.md`.
+  No build step, no Node — see `frontend.md` and `design.md`.
   Keep layers separated: `handler` doesn't touch SQL, `db` doesn't touch `http.ResponseWriter`.
 
 ## How to work with me

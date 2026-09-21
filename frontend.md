@@ -1,0 +1,216 @@
+# JobTrace Frontend — Brief for Claude Code
+
+This is a scoping document, not a build command yet. Read this fully before writing any
+frontend code. It supersedes nothing in `CLAUDE.md` for the backend — this brief only
+covers the frontend, and explicitly relaxes one of `CLAUDE.md`'s rules for this slice of
+work (see "Process notes" below).
+
+Division of labour: this file covers scope, screens, flows, decisions and implementation
+rules. `design.md` covers how it looks (themes, tokens, typography, components). Read both
+before touching frontend code, and update the relevant one in the same change.
+
+## Context
+
+JobTrace's backend (Go, `net/http`, Postgres) already exists. This brief scopes a
+frontend so I can actually use the tool day-to-day as I start applying to jobs, and
+so the tool has something visual/usable beyond curl.
+
+## Stack decision (final — do not substitute)
+
+- **Plain HTML + CSS + vanilla JS.** No React, no Vue, no JSX.
+- **Alpine.js**, loaded via CDN `<script>` tag. Chosen over raw JS specifically to
+  handle reactive state (`x-data`, `x-for`, `x-show`, `x-model`) for the list/detail/form
+  views without hand-rolled DOM-diffing and view-switching logic.
+- **Plotly.js**, loaded via CDN `<script>` tag, for charts — including a Sankey funnel
+  view of application stages (applied → interview → offer, etc.).
+- **No htmx.** Alpine plus `fetch()` against the existing JSON API. htmx expects HTML
+  fragments from the server; adopting it would mean a second, HTML-rendering API surface in Go.
+- **No Node, no npm, no build step of any kind.** This is a hard constraint, not a
+  preference — do not introduce a bundler, TypeScript compiler, or any tool that requires
+  `node_modules`.
+- No CSS framework (no Tailwind). Hand-written CSS following the token system in `design.md`.
+- CDN scripts (Alpine, Plotly) are pinned to exact versions. Self-hosting them under
+  `web/static/` is acceptable and still needs no build step.
+
+## Architecture
+
+- Static files (`index.html`, `style.css`, `app.js` or similar) are served by the
+  **same Go binary and port** as the API — `http.FileServer` for `/`, existing
+  API handlers at their current unprefixed paths. Same origin, so `fetch()` calls need
+  no CORS config.
+- All data operations go through **existing JSON API endpoints** via `fetch()`.
+  Check `internal/handler/` for the actual current route names/shapes rather than
+  assuming — don't invent endpoint paths. The API lives under `/api`; `/healthz`,
+  `/readyz` and `/metrics` stay unprefixed. Current routes:
+  - `GET/POST /api/job-applications`, `GET/PATCH/DELETE /api/job-applications/{id}`
+    (PATCH edits company/role/notes only; list accepts `status`, `company`,
+    `role_title`, `applied_after`, `applied_before`)
+  - `POST /api/job-applications/{id}/events`, `DELETE /api/job-applications/{id}/events/{event_id}`
+    — an application's status is derived from its latest event, so changing status
+    means logging a new event
+  - `GET /api/stats/summary` (totals + interview/offer rates), `GET /api/stats/flow`
+    (`{from, to, count}` edges; one node per interview round, `interviewing_round_N`)
+- Charts consume the stats endpoints' output directly, so chart-side logic should
+  stay thin.
+
+## Screens and flow
+
+Hash-routed single page; the top nav links Overview, Applications and Stats and holds the
+theme toggle (light/dark, see `design.md`). Frontend routes are hash-based, so they never
+collide with the `/api` paths.
+
+| Route | Screen | Contents |
+|---|---|---|
+| `#/` | Overview | Text-first "where things stand" page; see below. No charts, so Plotly is not loaded. |
+| `#/applications` | Applications list | Filter bar, table (company, role, status, applied date), pagination, "Add application". Row click opens detail. Read-only. |
+| `#/applications/new` | Create | Company, role, notes. |
+| `#/applications/{id}` | Detail | Header (company, role, current status, applied date, Edit and Delete), event timeline, add-status-update form, application notes. |
+| `#/applications/{id}/edit` | Edit | Company, role, notes (what `PATCH` supports). |
+| `#/stats` | Stats | Large Sankey (the main visual), interview/offer rates, status breakdown chart. The only page that loads Plotly. |
+
+### Overview (`#/`)
+
+Answers "what is happening with my job search right now?" using existing endpoints only (all under `/api`):
+
+- Header "Overview" with an "Add application" button.
+- Figures row from `/api/stats/summary`: Applications (total), Interviewed, Offers, Interview
+  rate. "Interviewed" means ever reached an interview; do not label it "Interviewing",
+  which means current status.
+- Current status: counts from `/api/stats/status-breakdown` as a short text list with status
+  dots (not a chart).
+- Recent applications: the five newest, from `GET /api/job-applications?page_size=5`, with a
+  "View all applications" link.
+- Empty state: "No applications yet." with an Add application button.
+
+### Applications list
+
+- Columns: company, role, status (+ round, e.g. "Interviewing · R2"), applied date.
+- Filter bar: Company and Role text inputs (partial, case-insensitive match), a status
+  select, and applied-after / applied-before date inputs. Company and Role are ANDed by the
+  backend, so there is no single combined search box.
+- Shows "N applications" from the response `total`. Pagination is Previous/Next with
+  "Page X of Y", fixed page size 20.
+- No sorting in v1: the backend has no sort parameter and sorting one page client-side
+  would mislead.
+
+### Detail
+
+- Timeline of real events only, oldest first, each with status, round (as returned by the
+  server), date and event notes. No placeholder or "pending" future steps: statuses are not
+  a linear pipeline.
+- Delete control only on the latest event when there is more than one; show the server's
+  `409` message if it still refuses. The client never calculates or previews round numbers;
+  the round appears after the event is created.
+- Add-status-update: an inline form on this page (status select + optional notes). Inline
+  error on failure (e.g. a duplicate-round `409`).
+- Application notes are shown below the timeline; delete-application is confirmed.
+
+### Stats
+
+- Sankey: one node per interview round, labelled "Interview N" (the API sends
+  `interviewing_round_N`; formatting labels is presentation only). Hover shows counts;
+  Plotly's built-in hover highlighting is enough.
+- Rates: interview rate, offer rate of total, offer rate of interviews.
+- Status breakdown chart from `/api/stats/status-breakdown`.
+- Empty analytics: a plain explanation instead of empty charts.
+
+## Decisions
+
+- **Hash routing** (not the History API): `http.FileServer` would 404 on a path like
+  `/applications/12` unless a fallback handler were added to Go. Hash routing keeps the
+  browser back button, refresh and bookmarks working with no server change.
+- **Overview and Stats are separate pages.** Overview is a light text-first landing page
+  (no chart library); Stats holds the Sankey and charts, so the Sankey exists in one place.
+- **Events are logged on the detail page only,** via an inline form (no modals or drawers
+  in v1). Create and edit are their own routes. List rows stay read-only.
+- **Events can be deleted** from the timeline, behind a confirmation. There is no event
+  update endpoint, so delete-then-re-add is the only way to correct a mistake.
+- **Event deletion is restricted server-side** (built): only an
+  application's latest event can be deleted, and never its only event; otherwise `409`.
+  This avoids round-number gaps and a null `current_status`. The check and the delete must
+  be atomic. The UI shows the delete button only on the latest event (when there is more
+  than one), but the server is what enforces the rule.
+- **Status breakdown is computed in the backend** via `GET /api/stats/status-breakdown` (built),
+  returning `[{status, count}]` for each application's current (latest-event) status, only
+  for statuses that have at least one application. Consistent with `/api/stats/summary` and
+  `/api/stats/flow`; the frontend does no counting.
+- **The list is paginated server-side** (built): `page` (default 1)
+  and `page_size` (default 20, capped at 100), combined with the existing filters, sorted by
+  `applied_at DESC, id DESC`. The response becomes an envelope `{items, total, page, page_size}`
+  (`total` respects the filters), which changes the current bare-array shape. The UI uses
+  a fixed page size of 20 with previous/next controls and no page-size selector.
+
+## Open items
+
+- **The Sankey omits applications still at `applied`.** `/api/stats/flow` returns only
+  transitions, so an application with no events beyond `applied` has no edge; the Applied
+  node will be smaller than the total. Showing a "still waiting" branch needs a backend
+  change. Decide when building the Stats page.
+- **Cycles.** The backend allows events in any order (e.g. `rejected` then `interviewing`),
+  which can produce cyclic flow edges. Plotly's Sankey may handle cycles badly (unverified);
+  test with such data early.
+
+- New `internal/db` functions will need `context.Context` added again in M3 checkpoint 3.
+
+## Scope (v1)
+
+- List view: table of applications (company, role, status, date, etc.)
+- Detail view: full record for one application
+- Create/edit form
+- Delete (with confirmation)
+- Status breakdown chart + Sankey funnel of application stages
+- Light/dark theme toggle (defaults to the OS setting, persisted in `localStorage`)
+- Loading, error (with retry), empty and in-flight states for every fetch
+- Responsive down to mobile (one breakpoint, table collapses to stacked cards); visible
+  keyboard focus states
+
+## Explicit non-goals
+
+- **Grafana is not part of this.** Grafana stays scoped entirely to M3's observability
+  stack (metrics/logs/traces about the API's runtime behavior). No job-application data
+  flows through Grafana. Don't conflate the two.
+- No user accounts/auth — single-user tool.
+- No animation library — use plain CSS `transition`/`@keyframes` unless a specific
+  animation genuinely can't be done in CSS (flag it if so, don't just add a library).
+
+## Suggested file split
+
+Once this crosses a couple hundred lines, split rather than leaving it in one file:
+`index.html`, `style.css`, `api.js` (fetch wrappers), `app.js` (Alpine state + rendering),
+`charts.js` (Plotly setup), plus `fonts/` (self-hosted IBM Plex woff2). The theme-init
+script stays inline in `index.html`'s `<head>` so it runs before first paint.
+
+## Implementation rules (Alpine + Plotly)
+
+Known failure modes for this stack; treat as rules.
+
+- Keep real logic in named functions in `app.js`/`api.js`, not in HTML attribute strings —
+  attributes fail silently at runtime and can't be tested.
+- Add `x-cloak` (with `[x-cloak] { display: none !important }`) to anything shown or hidden
+  by Alpine, or it flashes before init.
+- Every `x-for` gets a `:key` (the record `id`) and a single root element in its template.
+- Use `x-show` for content that must keep state (e.g. the log-event form); `x-if` destroys
+  and rebuilds it.
+- Guard against stale responses: with hash routing and pagination, a slow earlier request
+  can overwrite a newer one. Use `AbortController` (or a request counter) in `api.js`.
+- Mutate reactive arrays/objects through Alpine's proxy, not through a plain reference
+  kept outside it, or the UI won't update.
+- Numeric inputs bound with `x-model` need `.number`.
+- Keep Plotly data out of Alpine's reactive state (plain variables, or `Alpine.raw()`), and
+  call `Plotly.purge()` when leaving the Stats page. Verify any reduced Plotly bundle
+  includes Sankey before using it.
+- Load Plotly only when the Stats page is first opened.
+- Wrap all `localStorage` access in try/catch.
+
+## Design direction
+
+Rose Pine, light (Dawn) and dark (Moon), IBM Plex type, flat two-surface layout. Full spec in
+`design.md`.
+
+## Process notes for Claude Code
+
+Unlike the backend work, I'm not trying to learn frontend deeply here — I'll give you the
+design direction and functional requirements, and want you to just implement it well,
+without the usual hints-before-solutions/Socratic back-and-forth `CLAUDE.md` asks for on
+the backend. Still flag anything genuinely consequential (e.g. if an API shape doesn't
+support something the frontend needs) rather than working around it silently.
