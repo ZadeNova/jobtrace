@@ -49,8 +49,13 @@ function withQuery(path, query) {
   return text ? `${path}?${text}` : path;
 }
 
+// A request that has not finished by now is treated as unreachable, so a dropped network
+// cannot leave a button on "Saving…" forever. Matches the server's WriteTimeout.
+const TIMEOUT_MS = 15000;
+
 async function request(method, path, { query, body, signal } = {}) {
-  const options = { method, signal, headers: {} };
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  const options = { method, signal: signal ? AbortSignal.any([signal, timeout]) : timeout, headers: {} };
   if (body !== undefined) {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(body);

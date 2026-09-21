@@ -33,7 +33,7 @@
           <a href="#/stats" :class="{ 'nav-active': section === 'stats' }" :aria-current="section === 'stats' ? 'page' : null">Stats</a>
         </div>
       </div>
-      <button class="btn btn-secondary btn-small" type="button" id="theme-toggle"
+      <button class="btn btn-secondary btn-small" type="button" id="theme-toggle" x-cloak
               @click="toggleTheme()"
               :aria-label="theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
               x-text="theme === 'dark' ? 'Light theme' : 'Dark theme'">Dark theme</button>
