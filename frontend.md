@@ -29,15 +29,17 @@ so the tool has something visual/usable beyond curl.
   preference — do not introduce a bundler, TypeScript compiler, or any tool that requires
   `node_modules`.
 - No CSS framework (no Tailwind). Hand-written CSS following the token system in `design.md`.
-- CDN scripts (Alpine, Plotly) are pinned to exact versions. Self-hosting them under
+- CDN scripts (Alpine, Plotly) are pinned to exact versions, and each pin must be checked to
+  resolve (Plotly `2.35.2` does not exist on cdnjs; `2.35.0` does). Self-hosting them under
   `web/static/` is acceptable and still needs no build step.
 
 ## Architecture
 
 - Static files (`index.html`, `style.css`, `app.js` or similar) are served by the
-  **same Go binary and port** as the API — `http.FileServer` for `/`, existing
-  API handlers at their current unprefixed paths. Same origin, so `fetch()` calls need
-  no CORS config.
+  **same Go binary and port** as the API — `http.FileServer` over `web/static/` for `/`,
+  API handlers under `/api`. Same origin, so `fetch()` calls need no CORS config. Static
+  responses carry `Cache-Control: no-cache`, and an unknown `/api/...` path returns a JSON
+  404 (not the file server's plain text). The Dockerfile copies `web/` into the image.
 - All data operations go through **existing JSON API endpoints** via `fetch()`.
   Check `internal/handler/` for the actual current route names/shapes rather than
   assuming — don't invent endpoint paths. The API lives under `/api`; `/healthz`,
@@ -49,7 +51,9 @@ so the tool has something visual/usable beyond curl.
     — an application's status is derived from its latest event, so changing status
     means logging a new event
   - `GET /api/stats/summary` (totals + interview/offer rates), `GET /api/stats/flow`
-    (`{from, to, count}` edges; one node per interview round, `interviewing_round_N`)
+    (`{from, to, count}` edges; one node per interview round, `interviewing_round_N`; plus a
+    synthetic `applied` → `no_update_yet` edge for applications with no update after
+    applied, so the Applied node adds up to the total)
 - Charts consume the stats endpoints' output directly, so chart-side logic should
   stay thin.
 
@@ -76,15 +80,16 @@ Answers "what is happening with my job search right now?" using existing endpoin
 - Figures row from `/api/stats/summary`: Applications (total), Interviewed, Offers, Interview
   rate. "Interviewed" means ever reached an interview; do not label it "Interviewing",
   which means current status.
-- Current status: counts from `/api/stats/status-breakdown` as a short text list with status
-  dots (not a chart).
+- Current status: counts from `/api/stats/status-breakdown` as a readable text list (status
+  dot + label, large bold count, aligned in columns), not bars; the bars live on the Stats page.
 - Recent applications: the five newest, from `GET /api/job-applications?page_size=5`, with a
   "View all applications" link.
 - Empty state: "No applications yet." with an Add application button.
 
 ### Applications list
 
-- Columns: company, role, status (+ round, e.g. "Interviewing · R2"), applied date.
+- Columns: company, role, status (+ round, e.g. "Interviewing · R2"), applied date, and last
+  update (relative, e.g. "12d ago", exact date on hover; from `status_updated_at`).
 - Filter bar: Company and Role text inputs (partial, case-insensitive match), a status
   select, and applied-after / applied-before date inputs. Company and Role are ANDed by the
   backend, so there is no single combined search box.
@@ -98,17 +103,19 @@ Answers "what is happening with my job search right now?" using existing endpoin
 - Timeline of real events only, oldest first, each with status, round (as returned by the
   server), date and event notes. No placeholder or "pending" future steps: statuses are not
   a linear pipeline.
-- Delete control only on the latest event when there is more than one; show the server's
-  `409` message if it still refuses. The client never calculates or previews round numbers;
+- Delete control only on the latest event when there is more than one, confirmed inline (the
+  button is replaced by "Delete this update? Delete / Cancel"); show the server's `409`
+  message if it still refuses. The client never calculates or previews round numbers;
   the round appears after the event is created.
 - Add-status-update: an inline form on this page (status select + optional notes). Inline
   error on failure (e.g. a duplicate-round `409`).
-- Application notes are shown below the timeline; delete-application is confirmed.
+- Application notes are shown below the timeline; delete-application is confirmed inline the same way.
 
 ### Stats
 
 - Sankey: one node per interview round, labelled "Interview N" (the API sends
-  `interviewing_round_N`; formatting labels is presentation only). Hover shows counts;
+  `interviewing_round_N`; formatting labels is presentation only). The `no_update_yet`
+  stage is labelled "No update yet". Hover shows counts;
   Plotly's built-in hover highlighting is enough.
 - Rates: interview rate, offer rate of total, offer rate of interviews.
 - Status breakdown chart from `/api/stats/status-breakdown`.
@@ -116,6 +123,13 @@ Answers "what is happening with my job search right now?" using existing endpoin
 
 ## Decisions
 
+- **Route changes are announced.** On every hash route change (not first load) focus moves
+  to the new page's `h1`, `document.title` updates, and the active nav link gets
+  `aria-current="page"`, so keyboard and screen-reader users keep their place.
+- **The list shows a "Last update" column** (relative, from `status_updated_at`), because
+  the daily question is "who should I follow up with?".
+- **Deletes are confirmed inline**, not with `confirm()`, so the confirmation is accessible,
+  consistent and works in any environment.
 - **Hash routing** (not the History API): `http.FileServer` would 404 on a path like
   `/applications/12` unless a fallback handler were added to Go. Hash routing keeps the
   browser back button, refresh and bookmarks working with no server change.
@@ -140,17 +154,28 @@ Answers "what is happening with my job search right now?" using existing endpoin
   (`total` respects the filters), which changes the current bare-array shape. The UI uses
   a fixed page size of 20 with previous/next controls and no page-size selector.
 
+- **All dates display in Asia/Singapore (SGT).** Single-user app, so the timezone is a
+  constant, not the browser's: one `formatDate` / `formatDateTime` helper built on
+  `Intl.DateTimeFormat` with `timeZone: 'Asia/Singapore'`. `applied_at` is a calendar date
+  serialised as midnight UTC, which is the same day in SGT.
+
 ## Open items
 
-- **The Sankey omits applications still at `applied`.** `/api/stats/flow` returns only
-  transitions, so an application with no events beyond `applied` has no edge; the Applied
-  node will be smaller than the total. Showing a "still waiting" branch needs a backend
-  change. Decide when building the Stats page.
 - **Cycles.** The backend allows events in any order (e.g. `rejected` then `interviewing`),
   which can produce cyclic flow edges. Plotly's Sankey may handle cycles badly (unverified);
   test with such data early.
 
 - New `internal/db` functions will need `context.Context` added again in M3 checkpoint 3.
+
+## Proposed changes (undecided — fix or drop)
+
+Raised in design review; not decided yet. (Route-change accessibility, the last-update column and no-cache static files were decided or built and are no longer listed.)
+
+- **`x-text`, never `x-html`,** for anything from the API. Notes are free text; `x-html` on
+  them is an XSS hole even in a single-user app.
+- **Native ES modules.** `<script type="module">` works without a build step, so `api.js`,
+  `app.js` and `charts.js` can use `import`. Put the module script before the Alpine
+  `<script>` so `Alpine.data(...)` is registered before Alpine starts (verify when building).
 
 ## Scope (v1)
 

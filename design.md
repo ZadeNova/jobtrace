@@ -9,7 +9,7 @@ Alpine.js + `fetch()` — no server-rendered templates, no htmx.
 
 - All CSS lives in `web/static/style.css` (see the file split in `frontend.md`). No framework, no build step.
 - Component CSS references **semantic tokens only** — never raw `--color-*` values or hex codes.
-- Status: this is a **spec for code not yet written**. Values marked "proposed" may change once real screens exist; update this file when they do.
+- Status: this is a **spec for code not yet written**, matched to the clickable mockup approved on 2026-09-21 (the "JobTrace Frontend Mockup" artifact, which is the visual reference; its "Mockup controls" bar is not part of the design). Values in section 10 are still undecided; update this file when real screens change anything.
 
 ---
 
@@ -66,18 +66,18 @@ Stock `overlay`, `muted` and `highlight-high` are left out: nothing references t
 | `--danger` | `love` | Errors, destructive button |
 | `--on-accent` | `on-accent` | Text on any solid `--accent` / `--danger` fill |
 | `--tag-bg` | `highlight-low` | Active nav link |
-| `--status-applied` | `subtle` | Status dot and chart colour |
-| `--status-interviewing` | `pine` | " |
-| `--status-offer` | `foam` | " |
+| `--status-applied` | `iris` | Status dot and chart colour (also the "No update yet" stage) |
+| `--status-interviewing` | `pine` | " (all interview rounds) |
+| `--status-offer` | `gold` | " |
 | `--status-rejected` | `love` | " |
-| `--status-withdrawn` | `rose` | " |
-| `--status-ghosted` | `gold` | " |
+| `--status-withdrawn` | `foam` | " |
+| `--status-ghosted` | `rose` | " |
 
 ### 2.3 Colour rules
 
-- **Status colour never carries meaning alone.** The dot is always paired with the status text; charts label values directly or via tooltip, never legend-only. (Gold and rose dots are below 3:1 in the light theme; the text label is what makes them acceptable.)
+- **Status colour never carries meaning alone.** The dot is always paired with the status text; charts label values directly or via tooltip, never legend-only. (Gold and rose are below 3:1 on the light surface, and the palette fails the chroma floor, see 2.5; the text label is what makes them acceptable.)
 - **Selected/active** = solid `--accent` fill with `--on-accent` text.
-- No shadows, gradients or alpha colours. Opacity is used only for disabled controls.
+- No shadows, gradients or alpha colours. The exceptions: opacity on disabled controls, and Sankey links (35% alpha, see Charts).
 
 ### 2.4 Verified contrast (WCAG ratios, computed from the values above)
 
@@ -93,6 +93,12 @@ Stock `overlay`, `muted` and `highlight-high` are left out: nothing references t
 
 Re-run this check if any palette value changes. Decorative `--border` (about 1.3–1.6:1) is intentional and never used for a control boundary.
 
+### 2.5 Status colour validation
+
+The six status colours were checked with the data-viz palette validator (`validate_palette.js`, OKLab ΔE ×100) and assigned to statuses so that neighbouring statuses in the fixed order (applied, interviewing, offer, rejected, withdrawn, ghosted) are always easy to tell apart: the worst adjacent pair is ΔE 15.8 in both themes (floor is 15). The first mapping tried (applied as the neutral grey-violet) failed this check, because that grey sits too close to pine.
+
+Known limits, accepted because labels are mandatory: the validator's chroma floor fails for pine, foam and iris (Rose Pine's hues are deliberately soft), and gold and rose are under 3:1 against the light surface. Re-run the validator and re-derive the assignment if any status colour changes.
+
 ## 3. Typography
 
 Fonts, self-hosted as woff2 in `web/static/fonts/`, `font-display: swap`:
@@ -101,6 +107,8 @@ Fonts, self-hosted as woff2 in `web/static/fonts/`, `font-display: swap`:
 - `--font-mono`: `"IBM Plex Mono", ui-monospace, monospace` — weight 400
 
 Mono is for data and code: IDs, dates in tables, raw error text. Never for authored prose (notes are prose).
+
+Dates are always shown in Asia/Singapore: `18 Sep 2026` for a date, `18 Sep 2026 · 14:05` for an instant, and relative (`today`, `12d ago`) for last update, with the exact instant in a `title` attribute.
 
 Type scale (root font-size 16px; weights 400, 500, 600 only):
 
@@ -124,7 +132,7 @@ Tokens:
 Layout:
 
 - **Page:** `max-width: 1200px; margin: var(--space-8) auto; padding-inline: var(--space-4)`. Never let the body scroll horizontally.
-- **Breakpoint:** one, at `640px`. Below it the applications table becomes stacked cards, multi-column form rows go single-column, and the nav wraps.
+- **Breakpoint:** one, at `640px`. Below it multi-column form rows go single-column, the nav wraps, buttons reach a 2.5rem touch height, and the Sankey grows taller (520px). Tables stay plain tables inside `.table-scroll`; stacked cards are added only if a plain table does not fit on a phone (see section 10).
 - **Density:** this is a daily-use tool, so it is compact and table-first. Table cells use `padding: var(--space-2) var(--space-3)`; content is left-aligned, with no centered layouts.
 - **Primitives** (flex, `flex-wrap: wrap`): `.figures` (gap `--space-6`), `.field-row` (children `flex: 1; min-width: 220px`), `.filter-bar`, `.form-actions`, `.pagination` (space-between).
 - **Tables** (desktop): wrapped in `.table-scroll` (`overflow-x: auto`); left-aligned, top-aligned, 1px bottom borders only, no zebra, no vertical rules.
@@ -138,7 +146,7 @@ Layout:
 
 ## 6. Components
 
-**Nav** — brand (links home) + links "Overview", "Applications" and "Stats" + theme toggle. Current page has `.nav-active` (`--tag-bg` fill, `--link` text). Links are `--text`, weight 500, no underline; hover fills `--surface-bg`. The toggle is a `<button>` with an accessible label ("Switch to dark theme").
+**Nav** — brand (links home) + links "Overview", "Applications" and "Stats" + theme toggle. Current page has `.nav-active` (`--tag-bg` fill, `--link` text). Links are `--text`, weight 500, no underline; hover fills `--surface-bg`. The toggle is a small secondary `<button>` with visible text ("Dark theme" / "Light theme", the theme it switches to) and an accessible label ("Switch to dark theme"). The current page link also carries `aria-current="page"`.
 
 **Buttons** — primary (`--accent` fill, `--on-accent` text, no border), secondary (transparent, 1px `--border-control`), danger (`--danger` fill). 4px radius, weight 500. Disabled: `opacity: 0.5; cursor: not-allowed`.
 
@@ -148,11 +156,15 @@ Layout:
 
 **Figures** (`.figures`, Overview and Stats pages) — a plain inline row of values, not cards: each figure is a value (`--text-lg`, 600, tabular) over a label (`--text-sm`, `--muted-text`), no fill, no border. Wraps on narrow screens.
 
-**Status** (`.status`) — a leading 8px dot in `--status-<name>` followed by the label in `--text`, `--text-sm`/500. No background, border or rounded container. Interviewing reads "Interviewing · R2" using `current_round`.
+**Status** (`.status`) — a leading 8px dot in `--status-<name>` followed by the label in `--text`, `--text-sm`/500. No background, border or rounded container. Interviewing reads "Interviewing · R2" using `current_round`. The dot is a circle; "nothing is fully rounded" refers to containers, not the dot.
 
-**Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line, the status indicator, date (mono), and notes (prose). The delete button appears only on the latest event when there is more than one, and is a small secondary button.
+**Status list** (`.status-list`, Overview) — the current-status counts as a readable list, not a chart: an auto-fill grid (columns at least 11.5rem, list at most 44rem wide) of rows, each with the status indicator at `--text-base` on the left, the count on the right in `--text-lg`/600 tabular figures, and a 1px `--border` line beneath.
 
-**Applications list** — desktop: table (company, role, status, applied date, last updated). ≤640px: each row becomes a stacked card with the same fields; the whole card is the link.
+**Status bars** (`.bars`, Stats) — one row per status, in the order the API returns: status indicator (8.5rem column), a 6px `--radius-sm` track in `--border` with a fill in the status colour scaled to the largest count, and the count right-aligned, bold and tabular. Built in plain HTML/CSS, not Plotly.
+
+**Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line (the dot has a 3px `--bg` border to open a gap in the line; no shadow), the event title ("Interview 2"), date and time (mono), and notes (prose). The delete button appears only on the latest event when there is more than one, and is a small secondary button. The add-update form sits below the timeline.
+
+**Applications list** — a plain table: company (the link), role, status, applied date (mono), and last update (relative, mono, muted, exact instant in `title`). The whole row is clickable. On narrow screens it scrolls horizontally inside `.table-scroll`.
 
 **Filter bar** — Company and Role text inputs, a status select, applied-after and applied-before date inputs, and a Clear button. Wraps.
 
@@ -164,12 +176,15 @@ Layout:
 - **Empty:** a plain paragraph in place of the table or chart, with a link to the next action ("No applications yet — add one").
 - **In flight:** a submitting button is disabled and its label changes ("Saving…").
 
-**Confirm** — native `confirm()` for deleting an application or an event in v1.
+**Confirm** — inline, not a native dialog: the Delete button is replaced in place by "Delete this update?" (or "Delete this application and its history?") with a danger Delete and a secondary Cancel, announced with `role="alert"`.
 
 **Charts (Plotly)**
 - Plotly cannot read CSS variables. Read the resolved token values with `getComputedStyle(document.documentElement)` when rendering and re-render when the theme changes.
 - Transparent paper and plot background, font family `--font-sans`, text colour `--text`, gridlines `--border`, `displaylogo: false`, `responsive: true`.
-- Sankey node colours and breakdown bar colours use the `--status-*` tokens. Interview-round nodes (`interviewing_round_N`) all use `--status-interviewing`.
+- **Sankey only:** Plotly draws the Sankey and nothing else; the status breakdown is plain HTML (Status bars). Pin Plotly to `2.35.0` (`2.35.2` does not exist on cdnjs; verify any pin resolves before relying on it).
+- Node colour = the stage's `--status-*` token; all interview rounds (`interviewing_round_N`) use `--status-interviewing`, and `no_update_yet` uses `--status-applied`. Node thickness 14, padding 16, labels 13px in `--text`, no node outline. Height 440px (520px under 640px wide).
+- **Links are coloured by their destination node** at 35% alpha, so bands leaving the same node stay distinguishable and overlapping flows stay legible.
+- Hover shows counts: a node shows its label and "N applications" on a second line; a link shows "<from> → <to>" and "N applications". Stage labels are formatted for display (`interviewing_round_2` → "Interview 2", `no_update_yet` → "No update yet").
 - Label values directly (or in the tooltip); do not rely on colour or a legend alone.
 
 ## 7. Interaction states
@@ -180,7 +195,8 @@ Layout:
 | Hover, nav links / secondary buttons | `--surface-bg` background |
 | Keyboard focus, everything | Global `:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }` |
 | Disabled | Opacity 0.5, `cursor: not-allowed` |
-| Active nav | `--tag-bg` fill + `--link` text |
+| Active nav | `--tag-bg` fill + `--link` text, plus `aria-current="page"` |
+| Route change | Focus moves to the new page's `h1` (given `tabindex="-1"`), `document.title` updates, and the page scrolls to top; not on first load. The `h1` shows the focus ring only for keyboard users (`:focus-visible`). |
 | Selected (segmented controls, if added) | Solid `--accent` fill with `--on-accent` text |
 
 **Motion** — inside `@media (prefers-reduced-motion: no-preference)` only:
@@ -212,3 +228,8 @@ Also absent: images, third themes, any CSS framework.
 5. Any element with a custom `display` that is toggled via `hidden` needs its own `[hidden] { display: none }` rule. Elements toggled by Alpine's `x-show` before init need `[x-cloak] { display: none !important }`.
 6. New motion goes inside the `prefers-reduced-motion: no-preference` block.
 7. Control boundaries use `--border-control`; `--border` is decorative only.
+
+## 10. Undecided
+
+- **Mobile table.** The mockup keeps a plain table that scrolls horizontally. Stacked cards can break table semantics for screen readers, so add them only if testing on a phone-width viewport shows a plain table does not fit (five columns now, including last update).
+- **Plex variable font.** Section 3 says "variable, weights 400–600" but a variable woff2 for IBM Plex Sans is unconfirmed. If none exists, use three static files (400, 500, 600).
