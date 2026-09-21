@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -46,7 +45,7 @@ func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "creation of job application failed")
-			log.Printf("create_job_application_hander failed: %v", err)
+			logError(r, "create_job_application_handler failed", err)
 			return
 
 		}
@@ -139,7 +138,7 @@ func ListJobApplicationsHandler(db *sql.DB) http.HandlerFunc {
 		apps, total, err := jobtracedb.ListJobApplications(db, filter, page, pageSize)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to list job applications")
-			log.Printf("list_job_applications_handler failed: %v", err)
+			logError(r, "list_job_applications_handler failed", err)
 			return
 		}
 
@@ -174,7 +173,7 @@ func GetJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 				return
 			}
 
-			log.Printf("get_job_application_handler failed: %v", err)
+			logError(r, "get_job_application_handler failed", err)
 			writeError(w, http.StatusInternalServerError, "failed to get job application")
 			return
 		}
@@ -218,7 +217,7 @@ func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 				writeError(w, http.StatusNotFound, "job application not found")
 				return
 			}
-			log.Printf("update_job_application_handler failed: %v", err)
+			logError(r, "update_job_application_handler failed", err)
 			writeError(w, http.StatusInternalServerError, "failed to update job application")
 			return
 		}
@@ -244,7 +243,7 @@ func DeleteJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 				writeError(w, http.StatusNotFound, "job application not found")
 				return
 			}
-			log.Printf("delete_job_application_handler failed: %v", err)
+			logError(r, "delete_job_application_handler failed", err)
 			writeError(w, http.StatusInternalServerError, "failed to delete job application")
 			return
 		}

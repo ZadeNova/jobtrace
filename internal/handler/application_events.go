@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"strconv"
 
@@ -66,7 +65,7 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 				return
 			}
 
-			log.Printf("create_application_event_handler failed: %v", err)
+			logError(r, "create_application_event_handler failed", err)
 			writeError(w, http.StatusInternalServerError, "failed to create application event")
 			return
 		}
@@ -102,7 +101,7 @@ func DeleteApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 				return
 			}
 
-			log.Printf("delete_application_event_handler failed: %v", err)
+			logError(r, "delete_application_event_handler failed", err)
 			writeError(w, http.StatusInternalServerError, "failed to delete application event")
 			return
 		}

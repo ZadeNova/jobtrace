@@ -2,7 +2,6 @@ package handler
 
 import (
 	"database/sql"
-	"log"
 	"net/http"
 
 	jobtracedb "github.com/ZadeNova/jobtrace/internal/db"
@@ -13,7 +12,7 @@ func GetFunnelSummaryHandler(db *sql.DB) http.HandlerFunc {
 		summary, err := jobtracedb.GetFunnelSummary(db)
 
 		if err != nil {
-			log.Printf("get_funnel_summary_handler failed: %v", err)
+			logError(r, "get_funnel_summary_handler failed", err)
 			writeError(w, http.StatusInternalServerError, "failed to get funnel summary")
 			return
 		}
@@ -26,7 +25,7 @@ func GetApplicationFlowHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		edges, err := jobtracedb.GetApplicationFlow(db)
 		if err != nil {
-			log.Printf("get_application_flow_handler failed: %v", err)
+			logError(r, "get_application_flow_handler failed", err)
 			writeError(w, http.StatusInternalServerError, "failed to get application flow")
 			return
 		}
@@ -39,7 +38,7 @@ func GetStatusBreakdownHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		counts, err := jobtracedb.GetStatusBreakdown(db)
 		if err != nil {
-			log.Printf("get_status_breakdown_handler failed: %v", err)
+			logError(r, "get_status_breakdown_handler failed", err)
 			writeError(w, http.StatusInternalServerError, "failed to get status breakdown")
 			return
 		}

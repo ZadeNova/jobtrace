@@ -3,8 +3,21 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
+
+	"github.com/ZadeNova/jobtrace/internal/middleware"
 )
+
+// logError records a handler failure against the request's ID. The same ID goes out in the
+// X-Request-Id header and is shown to the user on a 500, so this is what makes that
+// reference findable in the logs.
+func logError(r *http.Request, msg string, err error) {
+	slog.Error(msg,
+		"request_id", middleware.RequestIDFromContext(r.Context()),
+		"error", err,
+	)
+}
 
 func writeError(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
