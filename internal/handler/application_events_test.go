@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -64,8 +65,14 @@ func TestCreateApplicationEventHandler_RoundConflict(t *testing.T) {
 	handler := CreateApplicationEventHandler(testDB)
 	idStr := strconv.FormatInt(app.ID, 10)
 
+	// CreateApplicationEvent locks the parent row, so concurrent rounds are handed out one
+	// at a time: every request succeeds and the rounds are exactly 1..n with no duplicates.
 	const n = 10
-	codes := make(chan int, n)
+	type result struct {
+		code  int
+		round *int
+	}
+	results := make(chan result, n)
 	var wg sync.WaitGroup
 	for i := 0; i < n; i++ {
 		wg.Add(1)
@@ -75,29 +82,35 @@ func TestCreateApplicationEventHandler_RoundConflict(t *testing.T) {
 			req.SetPathValue("id", idStr)
 			rec := httptest.NewRecorder()
 			handler(rec, req)
-			codes <- rec.Code
+
+			var event jobtracedb.ApplicationEvent
+			_ = json.Unmarshal(rec.Body.Bytes(), &event)
+			results <- result{code: rec.Code, round: event.RoundNumber}
 		}()
 	}
 	wg.Wait()
-	close(codes)
+	close(results)
 
-	var created, conflicts int
-	for code := range codes {
-		switch code {
-		case http.StatusCreated:
-			created++
-		case http.StatusConflict:
-			conflicts++
-		default:
-			t.Errorf("unexpected status code: %d", code)
+	seen := map[int]bool{}
+	for res := range results {
+		if res.code != http.StatusCreated {
+			t.Errorf("status = %d, want %d", res.code, http.StatusCreated)
+			continue
 		}
+		if res.round == nil {
+			t.Error("interviewing event has no round number")
+			continue
+		}
+		if seen[*res.round] {
+			t.Errorf("round %d handed out twice", *res.round)
+		}
+		seen[*res.round] = true
 	}
 
-	if created == 0 {
-		t.Error("expected at least one successful creation")
-	}
-	if conflicts == 0 {
-		t.Error("expected at least one 409 from the concurrent race")
+	for want := 1; want <= n; want++ {
+		if !seen[want] {
+			t.Errorf("round %d missing; got rounds %v", want, seen)
+		}
 	}
 }
 

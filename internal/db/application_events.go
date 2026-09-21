@@ -17,8 +17,17 @@ type ApplicationEvent struct {
 }
 
 func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, notes *string) (ApplicationEvent, error) {
-	var exists int
-	err := db.QueryRow(`SELECT 1 FROM job_applications WHERE id = $1`, jobApplicationID).Scan(&exists)
+	tx, err := db.Begin()
+	if err != nil {
+		return ApplicationEvent{}, fmt.Errorf("beginning transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Locking the parent row serialises concurrent inserts for this application, so the
+	// round number read below cannot go stale between the SELECT and the INSERT. It also
+	// doubles as the existence check: a missing application gives sql.ErrNoRows.
+	var lockedID int64
+	err = tx.QueryRow(`SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
 	if err != nil {
 		return ApplicationEvent{}, fmt.Errorf("checking job application exists: %w", err)
 	}
@@ -28,7 +37,7 @@ func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, n
 	var roundNumber *int
 	if status == "interviewing" {
 		var next int
-		err := db.QueryRow(
+		err := tx.QueryRow(
 			`SELECT COALESCE(MAX(round_number), 0) + 1
 			 FROM application_events
 			 WHERE job_application_id = $1 AND status = 'interviewing'`,
@@ -41,7 +50,7 @@ func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, n
 	}
 
 	var event ApplicationEvent
-	err = db.QueryRow(
+	err = tx.QueryRow(
 		`INSERT INTO application_events (job_application_id, status, round_number, notes)
 		 VALUES ($1, $2, $3, $4)
 		 RETURNING id, job_application_id, status, round_number, occurred_at, notes`,
@@ -49,6 +58,10 @@ func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, n
 	).Scan(&event.ID, &event.JobApplicationID, &event.Status, &event.RoundNumber, &event.OccurredAt, &event.Notes)
 	if err != nil {
 		return ApplicationEvent{}, fmt.Errorf("inserting application event: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return ApplicationEvent{}, fmt.Errorf("committing transaction: %w", err)
 	}
 
 	return event, nil
