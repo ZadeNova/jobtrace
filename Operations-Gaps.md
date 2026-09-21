@@ -9,7 +9,7 @@ matters, and a suggested fix. Most of the operational ones fit naturally alongsi
 
 Fixed in `cmd/server/main.go`, `internal/middleware/body_limit.go` and
 `internal/handler/response.go`. The original description is kept below for reference.
-The DB pool is now capped too (5 connections, 30 minute lifetime; see `main.go`), and
+The DB pool is now capped too (3 open, 2 idle, 30 minute lifetime; see `main.go`), and
 migrations run on a connection of their own, because golang-migrate keeps one connection
 checked out until closed and closing it also closes the `*sql.DB` it was given.
 
