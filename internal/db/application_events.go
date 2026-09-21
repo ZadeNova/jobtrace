@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -53,23 +54,58 @@ func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, n
 	return event, nil
 }
 
+// ErrEventNotDeletable is returned when deleting an event would break the
+// application's history: only the latest event can go, and never the only one.
+var ErrEventNotDeletable = errors.New("only the latest event can be deleted, and never the only event")
+
 func DeleteApplicationEvent(db *sql.DB, jobApplicationID, eventID int64) error {
-	result, err := db.Exec(
-		`DELETE FROM application_events WHERE id = $1 AND job_application_id = $2`,
-		eventID, jobApplicationID,
-	)
+	tx, err := db.Begin()
 	if err != nil {
+		return fmt.Errorf("beginning transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Locking the parent row blocks concurrent event inserts (their foreign key
+	// check needs a conflicting lock on it), so "latest" can't change under us.
+	var lockedID int64
+	err = tx.QueryRow(`SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
+	if err != nil {
+		return fmt.Errorf("locking job application: %w", err)
+	}
+
+	var latestID int64
+	var total int
+	err = tx.QueryRow(
+		`SELECT id, (SELECT COUNT(*) FROM application_events WHERE job_application_id = $1)
+		 FROM application_events
+		 WHERE job_application_id = $1
+		 ORDER BY occurred_at DESC, id DESC
+		 LIMIT 1`,
+		jobApplicationID,
+	).Scan(&latestID, &total)
+	if err != nil {
+		return fmt.Errorf("finding latest event: %w", err)
+	}
+
+	if eventID != latestID {
+		var exists int
+		err := tx.QueryRow(
+			`SELECT 1 FROM application_events WHERE id = $1 AND job_application_id = $2`,
+			eventID, jobApplicationID,
+		).Scan(&exists)
+		if err != nil {
+			return fmt.Errorf("checking event exists: %w", err)
+		}
+		return ErrEventNotDeletable
+	}
+
+	if total == 1 {
+		return ErrEventNotDeletable
+	}
+
+	if _, err := tx.Exec(`DELETE FROM application_events WHERE id = $1`, eventID); err != nil {
 		return fmt.Errorf("deleting application event: %w", err)
 	}
 
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("checking rows affected: %w", err)
-	}
-
-	if rowsAffected == 0 {
-		return sql.ErrNoRows
-	}
-
-	return nil
+	return tx.Commit()
 }

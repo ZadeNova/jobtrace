@@ -100,3 +100,35 @@ func TestCreateApplicationEventHandler_RoundConflict(t *testing.T) {
 		t.Error("expected at least one 409 from the concurrent race")
 	}
 }
+
+func TestDeleteApplicationEventHandler_NotLatest(t *testing.T) {
+	app, err := jobtracedb.CreateJobApplication(testDB, "Conflict Delete Co", "Test Role", nil)
+	if err != nil {
+		t.Fatalf("CreateJobApplication returned error: %v", err)
+	}
+	t.Cleanup(func() {
+		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
+	})
+
+	first, err := jobtracedb.CreateApplicationEvent(testDB, app.ID, "interviewing", nil)
+	if err != nil {
+		t.Fatalf("first CreateApplicationEvent returned error: %v", err)
+	}
+	if _, err := jobtracedb.CreateApplicationEvent(testDB, app.ID, "interviewing", nil); err != nil {
+		t.Fatalf("second CreateApplicationEvent returned error: %v", err)
+	}
+
+	handler := DeleteApplicationEventHandler(testDB)
+	idStr := strconv.FormatInt(app.ID, 10)
+	eventStr := strconv.FormatInt(first.ID, 10)
+
+	req := httptest.NewRequest("DELETE", "/job-applications/"+idStr+"/events/"+eventStr, nil)
+	req.SetPathValue("id", idStr)
+	req.SetPathValue("event_id", eventStr)
+	rec := httptest.NewRecorder()
+	handler(rec, req)
+
+	if rec.Code != http.StatusConflict {
+		t.Errorf("status = %d, want %d", rec.Code, http.StatusConflict)
+	}
+}

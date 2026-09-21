@@ -135,3 +135,54 @@ func TestDeleteApplicationEvent_WrongApplication(t *testing.T) {
 		t.Errorf("event count = %d, want 1 (should not have been deleted)", count)
 	}
 }
+
+func TestDeleteApplicationEvent_NotLatest(t *testing.T) {
+	app, err := CreateJobApplication(testDB, "Stark Industries", "Engineer", nil)
+	if err != nil {
+		t.Fatalf("CreateJobApplication returned error: %v", err)
+	}
+	t.Cleanup(func() {
+		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
+	})
+
+	first, err := CreateApplicationEvent(testDB, app.ID, "interviewing", nil)
+	if err != nil {
+		t.Fatalf("first CreateApplicationEvent returned error: %v", err)
+	}
+	if _, err := CreateApplicationEvent(testDB, app.ID, "interviewing", nil); err != nil {
+		t.Fatalf("second CreateApplicationEvent returned error: %v", err)
+	}
+
+	err = DeleteApplicationEvent(testDB, app.ID, first.ID)
+	if !errors.Is(err, ErrEventNotDeletable) {
+		t.Errorf("err = %v, want ErrEventNotDeletable", err)
+	}
+
+	var count int
+	if err := testDB.QueryRow(`SELECT count(*) FROM application_events WHERE id = $1`, first.ID).Scan(&count); err != nil {
+		t.Fatalf("querying event count: %v", err)
+	}
+	if count != 1 {
+		t.Errorf("event count = %d, want 1 (should not have been deleted)", count)
+	}
+}
+
+func TestDeleteApplicationEvent_OnlyEvent(t *testing.T) {
+	app, err := CreateJobApplication(testDB, "Wayne Enterprises", "Analyst", nil)
+	if err != nil {
+		t.Fatalf("CreateJobApplication returned error: %v", err)
+	}
+	t.Cleanup(func() {
+		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
+	})
+
+	var eventID int64
+	if err := testDB.QueryRow(`SELECT id FROM application_events WHERE job_application_id = $1`, app.ID).Scan(&eventID); err != nil {
+		t.Fatalf("finding initial event: %v", err)
+	}
+
+	err = DeleteApplicationEvent(testDB, app.ID, eventID)
+	if !errors.Is(err, ErrEventNotDeletable) {
+		t.Errorf("err = %v, want ErrEventNotDeletable", err)
+	}
+}

@@ -97,6 +97,11 @@ func DeleteApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 				return
 			}
 
+			if errors.Is(err, jobtracedb.ErrEventNotDeletable) {
+				writeError(w, http.StatusConflict, err.Error())
+				return
+			}
+
 			log.Printf("delete_application_event_handler failed: %v", err)
 			writeError(w, http.StatusInternalServerError, "failed to delete application event")
 			return
