@@ -2,6 +2,9 @@ import { parseRoute, sectionOf } from './router.js';
 import * as format from './format.js';
 import overview from './overview.js';
 import list from './list.js';
+import detail from './detail.js';
+import appForm from './form.js';
+import stats from './stats.js';
 import { focusHeading, setPageTitle } from './page.js';
 
 const THEME_KEY = 'jobtrace-theme';
@@ -32,6 +35,9 @@ document.addEventListener('alpine:init', () => {
   Alpine.magic('fmt', () => format);
   Alpine.data('overview', overview);
   Alpine.data('list', list);
+  Alpine.data('detail', detail);
+  Alpine.data('appForm', appForm);
+  Alpine.data('stats', stats);
   Alpine.data('shell', () => ({
     route: parseRoute(location.hash),
     theme: effectiveTheme(),

@@ -198,10 +198,251 @@
           </template>
         </section>
       </template>
-      <template x-if="route.name === 'new'"><section><h1>Add application</h1></section></template>
-      <template x-if="route.name === 'detail'"><section><h1>Application</h1></section></template>
-      <template x-if="route.name === 'edit'"><section><h1>Edit application</h1></section></template>
-      <template x-if="route.name === 'stats'"><section><h1>Stats</h1></section></template>
+      <template x-if="route.name === 'new' || route.name === 'edit'">
+        <!-- Keyed on the id so going from one form to another re-creates the component. -->
+        <template x-for="key in [route.id ?? 'new']" :key="key">
+          <section x-data="appForm(key === 'new' ? null : key)" :aria-busy="status === 'loading'">
+            <div class="page-head">
+              <h1 x-text="heading">Add application</h1>
+            </div>
+
+            <p class="meta" role="status" x-show="status === 'loading'">Loading…</p>
+
+            <div class="banner-error" role="alert" x-show="status === 'error'">
+              <div>
+                <strong>Couldn’t load this application.</strong>
+                <span class="meta" x-text="error?.message"></span>
+                <span class="meta" x-show="error?.requestId" x-text="'Reference: ' + error?.requestId"></span>
+              </div>
+              <button class="btn btn-secondary btn-small" type="button" @click="load()">Retry</button>
+            </div>
+
+            <div class="empty" x-show="status === 'notfound'">
+              <p>This application doesn’t exist. It may have been deleted.</p>
+              <a href="#/applications">Back to applications</a>
+            </div>
+
+            <template x-if="status === 'ready'">
+              <form class="form" novalidate autocomplete="off" @submit.prevent="submit()">
+                <div class="banner-error" role="alert" x-show="submitError">
+                  <div>
+                    <strong x-text="editing ? 'Couldn’t save the changes.' : 'Couldn’t add the application.'"></strong>
+                    <span class="meta" x-text="submitError"></span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="field-company">Company</label>
+                  <input type="text" id="field-company" x-model="fields.company" required
+                         :aria-invalid="errors.company ? 'true' : null" aria-describedby="error-company">
+                  <span class="field-error" id="error-company" x-show="errors.company" x-text="errors.company"></span>
+                </div>
+                <div class="field">
+                  <label for="field-role_title">Role</label>
+                  <input type="text" id="field-role_title" x-model="fields.role_title" required
+                         :aria-invalid="errors.role_title ? 'true' : null" aria-describedby="error-role_title">
+                  <span class="field-error" id="error-role_title" x-show="errors.role_title" x-text="errors.role_title"></span>
+                </div>
+                <div class="field">
+                  <label for="field-notes">Notes <span class="meta">(optional)</span></label>
+                  <textarea id="field-notes" x-model="fields.notes"></textarea>
+                </div>
+
+                <div class="form-actions">
+                  <button class="btn" type="submit" :disabled="submitting"
+                          x-text="submitting ? 'Saving…' : (editing ? 'Save changes' : 'Add application')"></button>
+                  <a class="btn btn-secondary" :href="cancelHref">Cancel</a>
+                </div>
+              </form>
+            </template>
+          </section>
+        </template>
+      </template>
+      <template x-if="route.name === 'detail'">
+        <!-- Keyed on the id so going from one application to another re-creates the component. -->
+        <template x-for="key in [route.id]" :key="key">
+          <section x-data="detail(key)" :aria-busy="status === 'loading'">
+            <div class="page-head">
+              <div>
+                <h1 x-text="heading">Application</h1>
+                <p class="subtitle" x-show="status === 'ready'" x-text="app?.role_title"></p>
+              </div>
+              <div class="actions" x-show="status === 'ready'">
+                <template x-if="confirming === 'application'">
+                  <div class="confirm" role="alert">
+                    <span>Delete this application and its history?</span>
+                    <button class="btn btn-danger btn-small" type="button" :disabled="working" @click="deleteApplication()" x-text="working ? 'Deleting…' : 'Delete'"></button>
+                    <button class="btn btn-secondary btn-small" type="button" :disabled="working" @click="confirming = null">Cancel</button>
+                  </div>
+                </template>
+                <template x-if="confirming !== 'application'">
+                  <div class="confirm">
+                    <a class="btn btn-secondary btn-small" :href="'#/applications/' + key + '/edit'">Edit</a>
+                    <button class="btn btn-secondary btn-small" type="button" id="delete-application" @click="confirming = 'application'">Delete</button>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <p class="meta" role="status" x-show="status === 'loading'">Loading…</p>
+
+            <div class="banner-error" role="alert" x-show="status === 'error'">
+              <div>
+                <strong>Couldn’t load this application.</strong>
+                <span class="meta" x-text="error?.message"></span>
+                <span class="meta" x-show="error?.requestId" x-text="'Reference: ' + error?.requestId"></span>
+              </div>
+              <button class="btn btn-secondary btn-small" type="button" @click="load()">Retry</button>
+            </div>
+
+            <div class="empty" x-show="status === 'notfound'">
+              <p>This application doesn’t exist. It may have been deleted.</p>
+              <a href="#/applications">Back to applications</a>
+            </div>
+
+            <template x-if="status === 'ready'">
+              <div>
+                <div class="banner-error" role="alert" x-show="actionError">
+                  <div><strong>Couldn’t complete that.</strong> <span class="meta" x-text="actionError"></span></div>
+                </div>
+
+                <dl class="facts">
+                  <div><dt>Status</dt><dd><span class="status" :data-status="app.current_status" x-text="$fmt.statusText(app.current_status, app.current_round)"></span></dd></div>
+                  <div><dt>Applied</dt><dd class="mono" x-text="$fmt.formatDate(app.applied_at)"></dd></div>
+                  <div><dt>Last update</dt><dd class="mono" :title="$fmt.formatDateTime(app.status_updated_at)" x-text="$fmt.relativeDays(app.status_updated_at)"></dd></div>
+                </dl>
+
+                <section class="section" aria-labelledby="detail-timeline">
+                  <h2 id="detail-timeline">Timeline</h2>
+                  <ol class="timeline">
+                    <template x-for="event in events" :key="event.id">
+                      <li :data-status="event.status">
+                        <div class="timeline-head">
+                          <span class="timeline-title" x-text="$fmt.eventTitle(event)"></span>
+                          <span class="mono meta" x-text="$fmt.formatDateTime(event.occurred_at)"></span>
+                          <template x-if="event.id === deletableEventId && confirming !== event.id">
+                            <button class="btn btn-secondary btn-small" type="button" @click="confirming = event.id"
+                                    :aria-label="'Delete ' + $fmt.eventTitle(event)">Delete</button>
+                          </template>
+                          <template x-if="event.id === deletableEventId && confirming === event.id">
+                            <span class="confirm" role="alert">
+                              <span>Delete this update?</span>
+                              <button class="btn btn-danger btn-small" type="button" :disabled="working" @click="deleteEvent(event.id)" x-text="working ? 'Deleting…' : 'Delete'"></button>
+                              <button class="btn btn-secondary btn-small" type="button" :disabled="working" @click="confirming = null">Cancel</button>
+                            </span>
+                          </template>
+                        </div>
+                        <p class="prose" x-show="event.notes" x-text="event.notes"></p>
+                      </li>
+                    </template>
+                  </ol>
+                </section>
+
+                <section class="section" aria-labelledby="detail-add">
+                  <h2 id="detail-add">Add a status update</h2>
+                  <form class="form" autocomplete="off" @submit.prevent="addEvent()">
+                    <div class="banner-error" role="alert" x-show="formError">
+                      <div><strong>Couldn’t add the update.</strong> <span class="meta" x-text="formError"></span></div>
+                    </div>
+                    <div class="field short">
+                      <label for="event-status">Status</label>
+                      <select id="event-status" x-model="form.status">
+                        <template x-for="s in $fmt.STATUSES" :key="s"><option :value="s" x-text="$fmt.statusLabel(s)"></option></template>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="event-notes">Notes <span class="meta">(optional)</span></label>
+                      <textarea id="event-notes" x-model="form.notes"></textarea>
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn" type="submit" :disabled="working" x-text="working ? 'Adding…' : 'Add update'"></button>
+                    </div>
+                  </form>
+                </section>
+
+                <section class="section" aria-labelledby="detail-notes" x-show="app.notes">
+                  <h2 id="detail-notes">Notes</h2>
+                  <p class="prose" x-text="app.notes"></p>
+                </section>
+              </div>
+            </template>
+          </section>
+        </template>
+      </template>
+      <template x-if="route.name === 'stats'">
+        <section x-data="stats" :aria-busy="status === 'loading'">
+          <div class="page-head">
+            <h1>Stats</h1>
+          </div>
+
+          <p class="meta" role="status" x-show="status === 'loading'">Loading…</p>
+
+          <div class="banner-error" role="alert" x-show="status === 'error'">
+            <div>
+              <strong>Couldn’t load the stats.</strong>
+              <span class="meta" x-text="error?.message"></span>
+              <span class="meta" x-show="error?.requestId" x-text="'Reference: ' + error?.requestId"></span>
+            </div>
+            <button class="btn btn-secondary btn-small" type="button" @click="load()">Retry</button>
+          </div>
+
+          <div class="empty" x-show="status === 'empty'">
+            <p>No statistics yet.</p>
+            <p class="meta">Rates and the application flow appear once you have added applications.</p>
+            <a class="btn" href="#/applications/new">Add application</a>
+          </div>
+
+          <template x-if="status === 'ready'">
+            <div>
+              <div class="figures">
+                <p class="fig"><span class="fig-value" x-text="$fmt.percent(summary.interview_rate)"></span><span class="fig-label">Interview rate</span></p>
+                <p class="fig"><span class="fig-value" x-text="$fmt.percent(summary.offer_rate_of_total)"></span><span class="fig-label">Offer rate of applications</span></p>
+                <p class="fig"><span class="fig-value" x-text="$fmt.percent(summary.offer_rate_of_interviews)"></span><span class="fig-label">Offer rate of interviews</span></p>
+              </div>
+
+              <section class="section" aria-labelledby="stats-flow">
+                <h2 id="stats-flow">Application flow</h2>
+                <div class="sankey" x-ref="sankey" x-show="chartStatus !== 'failed'"></div>
+                <p class="meta" x-show="chartStatus === 'pending'">Loading the chart…</p>
+                <p class="meta" x-show="chartStatus === 'failed'">
+                  Couldn’t load the chart library, so the flow is shown as a table only.
+                  <button class="btn btn-secondary btn-small" type="button" @click="chartStatus = 'pending'; draw()">Retry</button>
+                </p>
+                <details class="flow-table">
+                  <summary>Show the flow as a table</summary>
+                  <div class="table-scroll">
+                    <table>
+                      <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Applications</th></tr></thead>
+                      <tbody>
+                        <template x-for="edge in flow" :key="edge.from + '>' + edge.to">
+                          <tr>
+                            <td x-text="$fmt.stageLabel(edge.from)"></td>
+                            <td x-text="$fmt.stageLabel(edge.to)"></td>
+                            <td class="num" x-text="edge.count"></td>
+                          </tr>
+                        </template>
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              </section>
+
+              <section class="section" aria-labelledby="stats-status">
+                <h2 id="stats-status">Current status</h2>
+                <ul class="bars">
+                  <template x-for="row in breakdown" :key="row.status">
+                    <li>
+                      <span class="status" :data-status="row.status" x-text="$fmt.statusLabel(row.status)"></span>
+                      <span class="bar-track"><span class="bar-fill" :data-status="row.status" :style="'width: ' + (row.count / maxCount * 100) + '%'"></span></span>
+                      <span class="count" x-text="row.count"></span>
+                    </li>
+                  </template>
+                </ul>
+              </section>
+            </div>
+          </template>
+        </section>
+      </template>
       <template x-if="route.name === 'notfound'">
         <section>
           <h1>Page not found</h1>

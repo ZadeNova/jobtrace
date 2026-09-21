@@ -1,0 +1,88 @@
+import { api, describeError, isAbort, latestRequest } from './api.js';
+import { setPageTitle } from './page.js';
+
+// The add and edit form. id is null when adding. status is one of: loading, ready, notfound, error.
+// Required-field checks here only save a round trip; the server validates again and its
+// message is shown if it still refuses.
+export default (id) => ({
+  editing: id != null,
+  status: id == null ? 'ready' : 'loading',
+  error: null,
+  fields: { company: '', role_title: '', notes: '' },
+  errors: { company: '', role_title: '' },
+  submitting: false,
+  submitError: null,
+  request: latestRequest(),
+
+  init() {
+    if (this.editing) this.load();
+  },
+
+  destroy() {
+    this.request.cancel();
+  },
+
+  get heading() {
+    if (this.status === 'notfound') return 'Application not found';
+    return this.editing ? 'Edit application' : 'Add application';
+  },
+
+  get cancelHref() {
+    return this.editing ? `#/applications/${id}` : '#/applications';
+  },
+
+  async load() {
+    this.status = 'loading';
+    this.error = null;
+    const signal = this.request.next();
+    try {
+      const app = await api.getApplication(id, signal);
+      this.fields = { company: app.company, role_title: app.role_title, notes: app.notes ?? '' };
+      this.status = 'ready';
+    } catch (err) {
+      if (isAbort(err)) return;
+      if (err.status === 404) {
+        this.status = 'notfound';
+        setPageTitle('Application not found');
+      } else {
+        this.error = describeError(err);
+        this.status = 'error';
+      }
+    }
+  },
+
+  validate() {
+    this.errors.company = this.fields.company.trim() ? '' : 'Enter the company.';
+    this.errors.role_title = this.fields.role_title.trim() ? '' : 'Enter the role.';
+    return !this.errors.company && !this.errors.role_title;
+  },
+
+  async submit() {
+    if (this.submitting) return;
+    this.submitError = null;
+    if (!this.validate()) {
+      const first = this.errors.company ? 'company' : 'role_title';
+      document.getElementById(`field-${first}`)?.focus();
+      return;
+    }
+
+    const company = this.fields.company.trim();
+    const role_title = this.fields.role_title.trim();
+    const notes = this.fields.notes.trim();
+
+    this.submitting = true;
+    try {
+      if (this.editing) {
+        // The API cannot set notes back to null, so clearing them sends an empty string.
+        await api.updateApplication(id, { company, role_title, notes });
+        location.hash = `#/applications/${id}`;
+      } else {
+        const created = await api.createApplication({ company, role_title, ...(notes && { notes }) });
+        location.hash = `#/applications/${created.id}`;
+      }
+    } catch (err) {
+      this.submitError = describeError(err).message;
+      this.submitting = false;
+    }
+  },
+});
