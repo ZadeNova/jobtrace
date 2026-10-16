@@ -254,7 +254,11 @@
                         "color": "green"
                       },
                       {
-                        "value": 80,
+                        "value": 1,
+                        "color": "orange"
+                      },
+                      {
+                        "value": 5,
                         "color": "red"
                       }
                     ]
