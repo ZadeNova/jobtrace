@@ -19,6 +19,8 @@ import (
 	"github.com/ZadeNova/jobtrace/internal/handler"
 	"github.com/ZadeNova/jobtrace/internal/middleware"
 	_ "github.com/lib/pq"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
@@ -99,6 +101,10 @@ func main() {
 	db.SetMaxOpenConns(maxOpenConns)
 	db.SetMaxIdleConns(maxIdleConns)
 	db.SetConnMaxLifetime(connMaxLifetime)
+
+	// Exposes db.Stats() as go_sql_* metrics, read at scrape time, so pool saturation
+	// (in-use connections, requests that had to wait) shows up in Prometheus.
+	prometheus.MustRegister(collectors.NewDBStatsCollector(db, "jobtrace"))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthzHandler)
