@@ -21,9 +21,11 @@ var (
 
 	httpRequestDuration = promauto.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "http_request_duration_seconds",
-			Help:    "HTTP request duration in seconds, labeled by route.",
-			Buckets: prometheus.DefBuckets,
+			Name: "http_request_duration_seconds",
+			Help: "HTTP request duration in seconds, labeled by route.",
+			// DefBuckets start at 5ms, and nearly every request here finishes under that, so
+			// percentiles would be interpolated inside one bucket. 0.1 is the "slow" threshold.
+			Buckets: []float64{0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5},
 		},
 		[]string{"route"},
 	)
