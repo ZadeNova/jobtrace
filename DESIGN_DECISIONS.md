@@ -159,3 +159,20 @@ values, so it is safe and useful to filter on. Querying `request_id` from the bo
 JSON parse at query time, which is negligible at this volume, and it does not depend on
 Loki's structured-metadata support. Fatal startup errors are `slog.Error` plus `os.Exit(1)`
 rather than `log.Fatalf`, so they are logged at ERROR, not INFO.
+
+### Latency buckets start at 1ms; the dashboard has RED, pool saturation and recent errors
+
+`http_request_duration_seconds` uses buckets `0.001 … 2.5` (11 buckets, with an edge at 0.1
+for the "slow" threshold) instead of `prometheus.DefBuckets`. DB pool state is exposed with
+the client library's `NewDBStatsCollector` (`go_sql_*`), and the dashboard gained p50/p95/p99,
+connections in use against the cap, pool waits per second and average wait, and a Loki panel
+of `level="ERROR"` lines (slog writes levels uppercase) and 5xx completions. Business metrics, host metrics (node exporter),
+heatmaps and alerting are deliberately left out.
+
+**Why:** a quantile is interpolated inside one bucket, so its error is at most that bucket's
+width. Measured before the change, 239 of 240 requests fell in the first (≤5ms) bucket, so
+every percentile was a guess inside 0–5ms. Pool waits matter more than the in-use gauge
+because Prometheus scrapes every 30s and a connection is held for milliseconds, so a sampled
+gauge reads ~0 even when the pool of 3 saturates; the wait counters record every wait between
+scrapes. The old series stop updating on deploy, so graphs show coarse latency before the
+change and finer after.
