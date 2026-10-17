@@ -6,11 +6,11 @@ later step.
 
 ## Order of work
 
-1. **Prometheus + Grafana** — expose `/metrics`, stand up both containers, first real
+1. **Prometheus + Grafana** (done) — expose `/metrics`, stand up both containers, first real
    dashboard. Paired together as one checkpoint since Prometheus alone has no real UI
    worth using; Grafana is what makes the metrics useful.
 
-2. **Loki** — ship the app's `slog` logs to it via **Grafana Alloy** (the log-shipping
+2. **Loki** (done) — ship the app's `slog` logs to it via **Grafana Alloy** (the log-shipping
    agent; originally planned as Promtail, swapped out after Promtail's EOL). Switch the
    app's log output to JSON so Alloy can parse fields into Loki labels, then add Loki as
    a second Grafana datasource. `request_id` is the queryable correlation field for now (a field in the JSON body,
@@ -18,7 +18,7 @@ later step.
    `trace_id`/`span_id` correlation is deferred to checkpoint 3, once real spans exist.
    No changes needed to checkpoint 1's Prometheus/Grafana pieces.
 
-3. **OTel + Tempo** — instrument the app with spans, stand up Tempo, add as a third
+3. **OTel + Tempo** (next) — instrument the app with spans, stand up Tempo, add as a third
    Grafana datasource. Paired together since neither produces anything visible alone —
    instrumentation with nowhere to send spans, or a trace store with nothing sent to it,
    are both dead ends on their own. This step will need `context.Context` added to
@@ -27,7 +27,7 @@ later step.
 
 **M3 is done once all three checkpoints above work end to end.**
 
-4. **Frontend** — build per `frontend.md`, so the project is actually usable
+4. **Frontend** (done) — build per `frontend.md`, so the project is actually usable
    day to day. Real personal usage from here on generates real traffic through the
    observability stack built in steps 1-3, instead of relying on synthetic filler.
 
@@ -37,44 +37,28 @@ later step.
    means it's a polish/demo tool on top of a project that already works, not something
    needed just to see the dashboards populated.
 
-## To discuss: what the Prometheus and Grafana dashboards should show
+## What the Prometheus and Grafana dashboards show
 
-Checkpoint 1 stood the stack up with a first dashboard, but the choice of what to measure
-and display was never really worked through. This is a discussion-and-learning item, not a
-build task: talk it through first (what each metric tells you and which questions a
-dashboard should answer), then decide, then build. Best settled before M3 is called done,
-since the dashboards are its visible payoff, and worth revisiting once Tempo exists so the
-metrics and traces complement each other.
+Settled while finishing checkpoint 1; the reasoning is in `DESIGN_DECISIONS.md`.
 
-**What exists today**
-- The app exposes `http_requests_total{route,status}` and
-  `http_request_duration_seconds{route}` (a histogram), plus the Go runtime and process
-  metrics that `promhttp` registers by default.
-- `observability/grafana/dashboards/jobtrace-overview.json` has four panels: rate per route,
-  error rate, p95 latency, overall request rate.
-- Nothing is exposed about the database pool, and no dashboard panel uses Loki yet.
+**On the dashboard** (`observability/grafana/dashboards/jobtrace-overview.json`)
+- Rate, errors and duration (RED): request rate per route and overall, the error rate
+  (green below 1%, orange from 1%, red from 5%), p95 per route, and p50/p95/p99 across all
+  routes.
+- Pool saturation: connections in use against the cap of 3, waits per second and average
+  wait, from `db.Stats()` via the `go_sql_*` metrics.
+- Recent errors: a Loki panel of `ERROR` lines and requests that ended in a 5xx.
+- The latency histogram's buckets run from 1ms to 2.5s. The defaults started at 5ms, which
+  put nearly every request in the first bucket.
 
-**Questions to work through**
-- What should the dashboard answer at a glance: is it up, is it slow, is it erroring?
-  (the RED method: rate, errors, duration) And what belongs on a second, "why" level?
-- Which latency views are worth having: p50 and p99 beside p95, per route, or a heatmap of
-  the histogram? Are the default histogram buckets right for a service this fast?
-- Saturation and resources: DB pool usage (`db.Stats()` is not exposed yet), goroutines and
-  memory. This matters on a 4GB Pi shared with another project.
-- Business metrics: applications by status, events logged per day. Worth it, or noise?
-- Should logs appear on the same dashboard (a Loki panel of recent errors, linked by
-  `request_id`) and, later, traces?
-- Host-level: the Pi already runs node exporter, so should its CPU, memory and disk show up
-  here?
+**Left out for now**
+- Business metrics (applications by status, events per day), heatmaps, and the Pi's node
+  exporter panels: noise for a single-user tool, or not needed until the Pi deploy.
+- The dashboard stays as provisioned JSON in the repo. It is Grafana's v2 schema, which is
+  verbose, so the new panels were added with a script instead of by hand.
+
+**Still open**
 - Alerting: are any rules worth writing for a single-user tool, or is that overkill?
-- Dashboard as code: keep it as provisioned JSON in the repo (as now), and how to keep the
-  JSON readable and reviewable.
-- Which of these can be judged only with realistic traffic, which is what the load
-  generator is for?
-
-## Note on `CLAUDE.md`
-
-`CLAUDE.md`'s M3 description currently lists the load generator as part of M3 itself.
-This plan deliberately pulls it out and pushes it past the frontend — worth reconciling
-in `CLAUDE.md` at some point, flagging rather than silently leaving the two documents
-disagreeing.
+- Revisit once Tempo exists, so the metrics and traces complement each other, and once the
+  load generator produces realistic traffic. At personal-use traffic a 5-minute p99 rests
+  on very few requests.
