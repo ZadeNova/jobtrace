@@ -24,8 +24,9 @@ later step.
    are both dead ends on their own. Done: `context.Context` is the first parameter of every
    `internal/db` function; the OTel SDK and `otelhttp` start a span per `/api/` request and
    `otelsql` adds a child span per query; Tempo 3.0.4 runs in Compose and Grafana has it as a
-   datasource, so a request shows up as a trace. Still to do: `trace_id` and `span_id` on the
-   log lines, and the Grafana links between a log line and its trace.
+   datasource, so a request shows up as a trace; log lines carry `trace_id` and `span_id`
+   through a `slog` handler, and spans carry the `request_id`. Still to do: the Grafana links
+   between a log line and its trace.
 
 **M3 is done once all three checkpoints above work end to end.**
 

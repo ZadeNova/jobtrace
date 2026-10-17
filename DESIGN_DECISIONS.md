@@ -250,3 +250,28 @@ of logs. The SDK reads the sampler from the environment, so a load run can set
 `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1` to keep 10%,
 with no code change. The 5 MB x 2 Docker cap rolls over within minutes under load; Alloy kept up
 and Loki has the full history.
+
+### Log lines get trace_id and span_id from a slog handler
+
+`telemetry.NewTraceHandler` wraps the JSON handler in `main.go` and adds `trace_id` and `span_id` to
+any record whose context carries a span. The request log and `logError` now use `InfoContext` and
+`ErrorContext` so the handler sees the context. `Tracing` also puts the request ID on the span, so
+a trace can be found from the ID the UI shows on a 500. The IDs stay in the JSON body, not Loki
+labels, for the same cardinality reason as `request_id`; no Alloy change was needed.
+
+**Why a handler and not a helper at each log site:** the field names live in one place, and a new
+log site picks the IDs up by passing a context. The limit is the same as a helper's: a plain
+`slog.Info` has no context, so it gets nothing. Today that is only startup and shutdown lines and
+the readiness probe's error, none of them traced requests. A linter such as `sloglint` could
+enforce context-taking calls in CI; not added.
+
+**Pitfalls handled, each with a test that fails without the fix:** `WithAttrs` and `WithGroup` return
+the wrapped handler (returning the inner one silently drops the IDs after `logger.With(...)`), and
+`Handle` clones the record before adding to it, since copies of a `slog.Record` share state. Under
+`WithGroup` the IDs nest inside the group; nothing here uses groups. The request ID is only put on
+the span when there is one. An unsampled trace still logs a `trace_id`, which will matter when a
+load test samples traces: those links lead nowhere.
+
+**Checked against real data:** a forced 500 logged its `ERROR` and `INFO` lines under one trace ID;
+Loki returned them, and Tempo found the same trace by searching the request ID. The failed trace is
+marked as an error and spans keep their route names.
