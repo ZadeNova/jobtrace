@@ -59,7 +59,8 @@ The original description is kept below.
 - **Fix:** pin exact image versions; add a non-root `USER` to the runtime stage of the
   `dockerfile`.
 - **Done since:** the `dockerfile` now has `COPY web /web` and `main.go` serves it, and a
-  `.dockerignore` keeps `.env`, `.git` and the docs out of the build context.
+  `.dockerignore` keeps `.env`, `.git` and the docs out of the build context. Tempo (3.0.4)
+  and Loki (3.7.7) are pinned; Prometheus, Grafana and Alloy still use `latest`.
 
 ### 4. Ports published on all interfaces
 

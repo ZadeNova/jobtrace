@@ -220,3 +220,33 @@ pre-1.0, so pinned). Each query is a child span only because Stage 1 passes the 
 It records the SQL text with `$1` placeholders, not values. Its default spans include
 `sql.conn.reset_session` and `sql.rows`, which are noise; not trimmed yet, decide after reading
 real traces.
+
+### Telemetry is kept for 7 days; Docker's own log files are capped by size
+
+Loki and Tempo both keep 7 days (168h). Loki runs from `observability/loki-config.yaml`, its stock
+single-node config plus `retention_period: 168h` and the compactor's retention switched on, and is
+pinned to 3.7.7 because the config was checked against that version. Every service's Docker log is
+capped at 2 files of 5 MB through one shared `x-logging` block. Prometheus keeps its 15-day default
+and its 30s scrape interval, which I estimate at 10-25 MB over 15 days.
+
+**Why:** without a `retention_period` Loki keeps every line forever, and Docker's `json-file` log
+has no limit and is deleted only with the container. Seven days covers a problem that happens on a
+Friday and is looked at on Monday, and costs a few MB. Loki can only cap by age, so the size cap is
+Docker's job. The Docker file is only a buffer for `docker logs` and Alloy: Loki holds the
+searchable copy.
+
+**Checked:** on a throwaway Loki with 24h retention and 1-minute compactor timers, a log line
+timestamped 30 hours old was deleted and a fresh one kept. Two things to expect in real use.
+Deletion is per chunk, not per line: a chunk with a recent line in it is kept whole, and real
+chunks close after 30 minutes idle or 2 hours. And it is slow: the index reached the compactor only
+after Loki's ~15-minute rotation, so with the default timers logs go roughly 7 days plus a few
+hours after they were written. A deleted line can still show in queries until the ingester drops
+its in-memory copy. Not checked: Tempo's retention, only that the setting is in its running config.
+
+**Load tester:** measured with 3,000 requests at ~1,750/s, 99% of spans reached Tempo, nothing was
+dropped, and a request costs about 209 bytes of log (plus ~60 of Docker wrapper) and about 1.3 KB
+of trace on disk. Traces are the big cost: ~78 MB per 10 minutes at 100 requests/s, against ~14 MB
+of logs. The SDK reads the sampler from the environment, so a load run can set
+`OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1` to keep 10%,
+with no code change. The 5 MB x 2 Docker cap rolls over within minutes under load; Alloy kept up
+and Loki has the full history.

@@ -37,7 +37,10 @@ later step.
    (e.g. `jobtrace_demo`), never the real `jobtrace` database — its only purpose is
    producing realistic-looking dashboard/demo traffic, not real usage. Building it last
    means it's a polish/demo tool on top of a project that already works, not something
-   needed just to see the dashboards populated.
+   needed just to see the dashboards populated. Every API request costs about 1.3 KB of trace
+   on disk, so for a load run set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and
+   `OTEL_TRACES_SAMPLER_ARG=0.1` on the app; logs and metrics need no change (see
+   `DESIGN_DECISIONS.md`).
 
 ## What the Prometheus and Grafana dashboards show
 

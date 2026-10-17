@@ -24,7 +24,8 @@ storage:
 overrides:
   defaults:
     compaction:
-      # How long traces are kept. The default is 336h (14 days); two days is plenty for a
-      # personal tool and keeps the disk small on the Pi. A non-zero value here is used as
-      # is, instead of falling back to the compaction block's own default.
-      block_retention: 48h
+      # How long traces are kept. The default is 336h (14 days). Seven days matches the log
+      # retention in loki-config.yaml, so a trace's logs are still there while it is. A
+      # non-zero value here is used as is, instead of falling back to the compaction
+      # block's own default.
+      block_retention: 168h

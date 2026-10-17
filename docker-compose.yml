@@ -1,7 +1,17 @@
+# Docker keeps each container's stdout in a file and, with no limit, never rotates it. This caps
+# every service at 2 files of 5 MB, oldest deleted first. It is only a buffer for `docker logs`
+# and Alloy: Loki holds the searchable copy.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+
 services:
   app:
     build: .
     container_name: jobtrace-app
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -20,6 +30,7 @@ services:
   prometheus:
     image: prom/prometheus:latest
     container_name: jobtrace-prometheus
+    logging: *default-logging
     volumes:
       - "./observability/prometheus.yml:/etc/prometheus/prometheus.yml:z"
       - "jobtrace_prometheus_data:/prometheus"
@@ -29,6 +40,7 @@ services:
   grafana:
     image: grafana/grafana:latest
     container_name: jobtrace-grafana
+    logging: *default-logging
     ports:
       - "3000:3000"
     volumes:
@@ -40,17 +52,21 @@ services:
       - prometheus
 
   loki:
-    image: grafana/loki:latest
+    # Pinned because loki-config.yaml was checked against this version.
+    image: grafana/loki:3.7.7
     container_name: jobtrace-loki
+    logging: *default-logging
     ports:
       - "3100:3100"
     volumes:
+      - "./observability/loki-config.yaml:/etc/loki/loki-config.yaml:z"
       - "jobtrace_loki_data:/loki"
-    command: -config.file=/etc/loki/local-config.yaml
+    command: -config.file=/etc/loki/loki-config.yaml
 
   tempo:
     image: grafana/tempo:3.0.4
     container_name: jobtrace-tempo
+    logging: *default-logging
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     volumes:
       - "./observability/tempo.yaml:/etc/tempo/tempo.yaml:z"
@@ -63,6 +79,7 @@ services:
   alloy:
     image: grafana/alloy:latest
     container_name: jobtrace-alloy
+    logging: *default-logging
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock:ro,z"
       - "./observability/alloy-config.alloy:/etc/alloy/alloy-config.alloy:z"
@@ -76,6 +93,7 @@ services:
   postgres:
     image: postgres:16
     container_name: jobtrace-postgres
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
