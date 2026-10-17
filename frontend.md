@@ -196,7 +196,8 @@ Answers "what is happening with my job search right now?" using existing endpoin
   which can produce cyclic flow edges. Plotly's Sankey may handle cycles badly. The demo data has
   none, so this is still unverified; test with such data before relying on the chart.
 
-- New `internal/db` functions will need `context.Context` added again in M3 checkpoint 3.
+- Every `internal/db` function now takes a `context.Context` first (done for M3 checkpoint 3),
+  so new ones should too. The handlers pass `r.Context()`.
 
 ## Scope (v1)
 

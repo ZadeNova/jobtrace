@@ -21,9 +21,10 @@ later step.
 3. **OTel + Tempo** (next) — instrument the app with spans, stand up Tempo, add as a third
    Grafana datasource. Paired together since neither produces anything visible alone —
    instrumentation with nowhere to send spans, or a trace store with nothing sent to it,
-   are both dead ends on their own. This step will need `context.Context` added to
-   `internal/db` function signatures and a switch to `QueryContext`/`ExecContext` — a
-   real, multi-file change to flag properly when we get there, not decide silently.
+   are both dead ends on their own. The first part is done: `context.Context` is now the
+   first parameter of every `internal/db` function, which uses `QueryContext`/`ExecContext`/
+   `BeginTx`, and the handlers pass `r.Context()`. Still to do: the OTel SDK, HTTP and DB
+   spans, `trace_id` on the logs, Tempo and the Grafana datasource.
 
 **M3 is done once all three checkpoints above work end to end.**
 

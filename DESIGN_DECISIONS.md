@@ -176,3 +176,21 @@ because Prometheus scrapes every 30s and a connection is held for milliseconds, 
 gauge reads ~0 even when the pool of 3 saturates; the wait counters record every wait between
 scrapes. The old series stop updating on deploy, so graphs show coarse latency before the
 change and finer after.
+
+### Every db function takes a `context.Context`; a cancelled request cancels its query
+
+All ten `internal/db` functions take `ctx` first and use `BeginTx`, `QueryContext`,
+`QueryRowContext` and `ExecContext`. Handlers pass `r.Context()`.
+
+**Why:** tracing needs it, because a span travels in the context and a database span can only be
+a child of the request's span if the db function receives that context. It also changes behavior
+on its own: when the client disconnects, `r.Context()` is cancelled and the query stops. Checked
+by holding a table lock so a request blocked, then hanging up after 2s: the blocked query was
+gone from `pg_stat_activity` about 2s later, while the lock was still held. An unused `ctx`
+parameter is not a compile error, so a missed conversion goes unnoticed: grep for
+`\.(Query|QueryRow|Exec|Begin)\(` in `internal/db` after any change.
+
+**Side effect:** the cancelled query comes back as `pq: canceling statement due to user request
+(57014)`, not `context.Canceled`. The handler logs it at ERROR and answers 500, so a client that
+hangs up shows in the Recent errors panel and in the error rate. Not handled yet; the fix would
+check `r.Context().Err()` instead of matching the error text.
