@@ -13,9 +13,32 @@ datasources:
     access: proxy
     url: http://loki:3100
     uid: loki
+    jsonData:
+      derivedFields:
+        # Turns the trace_id in each JSON log line into an "Open trace" link to Tempo. The regex
+        # takes the first capture group as the value; for an internal link the url is the query
+        # sent to the datasource named by datasourceUid. $$ is how a literal $ is written in
+        # provisioning files.
+        - name: trace_id
+          matcherRegex: '"trace_id":"(\w+)"'
+          url: '$${__value.raw}'
+          urlDisplayLabel: Open trace
+          datasourceUid: tempo
 
   - name: Tempo
     type: tempo
     access: proxy
     url: http://tempo:3200
     uid: tempo
+    jsonData:
+      # Adds a "logs for this span" link on a trace that opens Loki with the query below. The
+      # trace id is filled in by Grafana; the window is widened because a log line is written
+      # slightly after its span starts.
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: '-1m'
+        spanEndTimeShift: '1m'
+        filterByTraceID: false
+        filterBySpanID: false
+        customQuery: true
+        query: '{container="jobtrace-app"} | json | trace_id="$${__trace.traceId}"'

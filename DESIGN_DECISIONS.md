@@ -287,3 +287,24 @@ datasource cannot change uid in place, so one start ran with a `deleteDatasource
 deleted all three and recreated them with the new uids. That block was then removed, and a second
 start was clean. Anything that pointed at an old uid, such as a saved Explore link, no longer
 works. Checked in Grafana's provisioning log only; the panels were not rendered by me.
+
+### Logs and traces link both ways in Grafana
+
+The Loki datasource has a derived field that matches `"trace_id":"(\w+)"` in each log line and
+links it to the `tempo` datasource ("Open trace"). The Tempo datasource has `tracesToLogsV2`
+pointing at `loki`, with a custom query `{container="jobtrace-app"} | json | trace_id="<id>"` and a
+one-minute window either side of the span ("Related logs"). Both are provisioned in
+`datasources.yml`. The Loki query is the same one used by hand, which is why `trace_id` stays in
+the log body and is not a Loki label.
+
+**Checked:** the YAML parsed, a throwaway Grafana stored the settings with `$$` resolved to `$`, the
+regex matched all 21 real log lines that carry a trace ID and none of the 50 that do not, and both
+links worked by hand: a log line opened its trace, and the span's "Related logs" opened that request's
+log line.
+
+**Two things that cost time, worth remembering.** Derived-field links are added in the browser, not by
+Loki's response, so they cannot be checked through the API, and a Grafana tab opened before a
+datasource change keeps the old settings: after changing a provisioned datasource, hard-refresh
+(Ctrl+Shift+R) before concluding it did not work. And Tempo's search with no start and end only sees
+very recent traces: the same query returned 0 of 19 stored traces until a request was made seconds
+earlier, and all 19 with an explicit window. Give a start and end when searching by hand.
