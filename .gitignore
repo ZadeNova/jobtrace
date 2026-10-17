@@ -30,3 +30,6 @@ go.work.sum
 
 # Docker volumes if you ever mount local data dirs
 /pgdata
+# Personal resume notes, not part of the project
+/RESUME_BULLETS_jobtrace.md
+/RESUME_ROADMAP_jobtrace.md
