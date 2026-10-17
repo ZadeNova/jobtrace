@@ -27,15 +27,19 @@ a workaround silently.
 
 ## Milestones
 
-- **M0** (current): stdlib `net/http` server, `/healthz` endpoint, Docker Compose w/ Postgres.
-- **M1**: CRUD via raw `database/sql`. Structured logging + request-ID middleware, built in
-  from the start (not deferred).
-- **M2**: Search/filter/aggregation. This is the designated scope-trim lever — if I'm behind
-  schedule, cut here first, not M3.
-- **M3**: Full observability stack (OTel → Prometheus + Loki + Tempo → Grafana). This
-  milestone is the project's main differentiator — treat it as the highest-priority piece
-  to get right. The synthetic load generator originally scoped here is deferred until
-  after the frontend is built (see `Phase_3.MD`).
+- **M0** (done): stdlib `net/http` server, `/healthz` endpoint, Docker Compose w/ Postgres.
+- **M1** (done): CRUD via raw `database/sql`. Structured logging + request-ID middleware, built
+  in from the start (not deferred).
+- **M2** (done): Search/filter/aggregation. This is the designated scope-trim lever — if I'm
+  behind schedule, cut here first, not M3.
+- **M3** (in progress — metrics and logs done, traces remaining): Full observability stack
+  (OTel → Prometheus + Loki + Tempo → Grafana). This milestone is the project's main
+  differentiator — treat it as the highest-priority piece to get right. The synthetic load
+  generator originally scoped here is deferred until after the frontend is built (see
+  `Phase_3.MD`); the frontend is now built, so it is the next piece after traces.
+
+Status here is kept current by the docs rule below, so don't treat "(current)" labels from
+older notes as authoritative.
 
 ## Frontend
 
@@ -118,6 +122,31 @@ I am learning Go and observability — do not assume framework-level fluency in 
 11. **Respect scope and prior decisions.** Flag it explicitly if a request would pull in an
     out-of-scope dependency, exceed the current milestone's scope, or contradict something
     already logged in `DESIGN_DECISIONS.md` — don't silently pick one.
+
+12. **Keep the docs in sync with the code.** When a change alters what a doc describes, update
+    that doc in the same change, not later. The docs to check: `README.md` (what exists and
+    what is unfinished), `DESIGN_DECISIONS.md` (decisions and why), `Phase_3.MD` (M3 order and
+    progress), `Operations-Gaps.md` (mark items fixed), `frontend.md` and `design.md` (frontend
+    changes), and the Milestones section above. If a doc is already out of sync with the code,
+    flag it and fix it rather than leaving it. Personal notes (`RESUME_*.md`) are exempt.
+
+## Workflow
+
+For consequential changes: **Plan → my approval → Implement → Review → Report → my approval →
+Commit.**
+
+1. **Plan.** Propose the approach, alternatives, and trade-offs, then wait for my decision
+   (rule 6). Skip this for small, well-defined changes I explicitly asked for.
+2. **Implement.** For backend work, only once I say to write it; otherwise give hints and I
+   write it (rule 7), and the review step below is run on my code.
+3. **Review.** Re-read the diff for bugs and for edits outside the task's scope (rule 4), and
+   check behavior against real data — actual log lines, label values, query results — not only
+   that it builds and the tests pass. An empty result is not a pass until it is clear why it
+   is empty. Check the docs listed in rule 12 still match the change.
+4. **Report.** Show me the diff summary, the design decisions and trade-offs, which docs were
+   updated, what was verified and what was not, and anything that deviated from the plan.
+5. **Commit** only after I approve the report. Split work into small logical commits, with me
+   as the sole author and no `Co-Authored-By` trailer. I do the push.
 
 ## Decision log
 
