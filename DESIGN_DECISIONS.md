@@ -275,3 +275,15 @@ load test samples traces: those links lead nowhere.
 **Checked against real data:** a forced 500 logged its `ERROR` and `INFO` lines under one trace ID;
 Loki returned them, and Tempo found the same trace by searching the request ID. The failed trace is
 marked as an error and spans keep their route names.
+
+### Grafana datasource uids are `prometheus`, `loki` and `tempo`
+
+The three provisioned datasources had uids like `P8E80F9AEF21F6940`, which the dashboard JSON
+repeated 13 times and which the Loki-to-Tempo trace link has to name. They are now `prometheus`,
+`loki` and `tempo`, in `datasources.yml` and in every dashboard reference.
+
+**How it was done:** Grafana already held the datasources under their old uids and a provisioned
+datasource cannot change uid in place, so one start ran with a `deleteDatasources` block, which
+deleted all three and recreated them with the new uids. That block was then removed, and a second
+start was clean. Anything that pointed at an old uid, such as a saved Explore link, no longer
+works. Checked in Grafana's provisioning log only; the panels were not rendered by me.
