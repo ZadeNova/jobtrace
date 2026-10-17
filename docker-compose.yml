@@ -8,8 +8,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_PORT: 5432
       POSTGRES_HOST: postgres
+      # Where spans go (OTLP over HTTP). Without it the SDK defaults to https://localhost:4318.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
     ports:
       - "8080:8080"
+    # No depends_on for tempo: tracing must never keep the app from starting.
     depends_on:
       postgres:
         condition: service_healthy
@@ -44,6 +47,18 @@ services:
     volumes:
       - "jobtrace_loki_data:/loki"
     command: -config.file=/etc/loki/local-config.yaml
+
+  tempo:
+    image: grafana/tempo:3.0.4
+    container_name: jobtrace-tempo
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - "./observability/tempo.yaml:/etc/tempo/tempo.yaml:z"
+      - "jobtrace_tempo_data:/var/tempo"
+    ports:
+      # Query API, for curl. Bound to localhost; the app and Grafana reach Tempo over the
+      # compose network, and spans arrive on 4318, which is not published.
+      - "127.0.0.1:3200:3200"
 
   alloy:
     image: grafana/alloy:latest
@@ -81,3 +96,4 @@ volumes:
   jobtrace_prometheus_data:
   jobtrace_grafana_data:
   jobtrace_loki_data:
+  jobtrace_tempo_data:

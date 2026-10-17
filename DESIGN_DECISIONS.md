@@ -194,3 +194,29 @@ parameter is not a compile error, so a missed conversion goes unnoticed: grep fo
 (57014)`, not `context.Canceled`. The handler logs it at ERROR and answers 500, so a client that
 hangs up shows in the Recent errors panel and in the error rate. Not handled yet; the fix would
 check `r.Context().Err()` instead of matching the error text.
+
+### Traces: OTel SDK to Tempo 3.0 in monolithic mode, no Kafka
+
+Spans go from the app over OTLP/HTTP to Tempo 3.0.4 (pinned), run as a single process
+(`target: all`) on local disk. Grafana reads it as a third datasource. Only the query API (3200)
+is published, bound to `127.0.0.1`; spans arrive on 4318 over the Compose network. The app has no
+`depends_on` for Tempo.
+
+**Why:** Tempo 3.0's distributed mode needs a Kafka-compatible queue, which is out of scope.
+Monolithic mode does not, which I checked by running it. `compaction:` is not a valid top-level
+key in 3.0 (Tempo rejected it); retention is `overrides.defaults.compaction.block_retention`.
+`Init` never connects, and with no collector the app answered 200 on every request and shut
+down in 0.17s, so a Tempo outage cannot take the API down. The HTTP exporter is not lighter than
+gRPC in dependencies: it still pulls the gRPC modules.
+
+**Which requests, and in what order:** `otelhttp` starts a span only for paths under `/api/`;
+static files, `/metrics` and the probes would only bury the API traces. `Tracing` sits just
+inside `RequestID` (`RequestID`, `Tracing`, `Logging`, `MaxBodyBytes`, mux). `RequestID` passes on
+a copy of the request and the mux records the matched route on the request it is given, so with
+`Tracing` outside it every span was named just `GET`. Now they read `GET /api/job-applications/{id}`.
+
+**Database spans:** `otelsql.Open` replaces `sql.Open` (v0.44.0, community-maintained and
+pre-1.0, so pinned). Each query is a child span only because Stage 1 passes the context in.
+It records the SQL text with `$1` placeholders, not values. Its default spans include
+`sql.conn.reset_session` and `sql.rows`, which are noise; not trimmed yet, decide after reading
+real traces.

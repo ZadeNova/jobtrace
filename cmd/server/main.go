@@ -143,9 +143,10 @@ func main() {
 	// directory, like migrations (the Dockerfile copies web/ to /web).
 	mux.Handle("GET /", handler.StaticHandler("web/static"))
 
-	// Tracing is outermost so the span is already in the request context when RequestID and
-	// Logging run.
-	handlerChain := middleware.Tracing(middleware.RequestID(middleware.Logging(middleware.MaxBodyBytes(maxBodyBytes)(mux))))
+	// Tracing sits just inside RequestID, not outside it: RequestID passes on a copy of the
+	// request, and the mux records the matched route on the request it is given. With a copy
+	// in between, otelhttp never sees the route and every span is named just "GET".
+	handlerChain := middleware.RequestID(middleware.Tracing(middleware.Logging(middleware.MaxBodyBytes(maxBodyBytes)(mux))))
 
 	srv := &http.Server{
 		Addr:              ":8080",

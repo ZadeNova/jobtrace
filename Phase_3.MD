@@ -18,13 +18,14 @@ later step.
    `trace_id`/`span_id` correlation is deferred to checkpoint 3, once real spans exist.
    No changes needed to checkpoint 1's Prometheus/Grafana pieces.
 
-3. **OTel + Tempo** (next) — instrument the app with spans, stand up Tempo, add as a third
-   Grafana datasource. Paired together since neither produces anything visible alone —
+3. **OTel + Tempo** (in progress) — instrument the app with spans, stand up Tempo, add as a
+   third Grafana datasource. Paired together since neither produces anything visible alone —
    instrumentation with nowhere to send spans, or a trace store with nothing sent to it,
-   are both dead ends on their own. The first part is done: `context.Context` is now the
-   first parameter of every `internal/db` function, which uses `QueryContext`/`ExecContext`/
-   `BeginTx`, and the handlers pass `r.Context()`. Still to do: the OTel SDK, HTTP and DB
-   spans, `trace_id` on the logs, Tempo and the Grafana datasource.
+   are both dead ends on their own. Done: `context.Context` is the first parameter of every
+   `internal/db` function; the OTel SDK and `otelhttp` start a span per `/api/` request and
+   `otelsql` adds a child span per query; Tempo 3.0.4 runs in Compose and Grafana has it as a
+   datasource, so a request shows up as a trace. Still to do: `trace_id` and `span_id` on the
+   log lines, and the Grafana links between a log line and its trace.
 
 **M3 is done once all three checkpoints above work end to end.**
 
