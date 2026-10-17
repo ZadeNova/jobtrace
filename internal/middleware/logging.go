@@ -60,7 +60,7 @@ func Logging(next http.Handler) http.Handler {
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.status,
-			"duration_ms", duration.Milliseconds(),
+			"duration_ms", float64(duration)/float64(time.Millisecond),
 		)
 
 	})
