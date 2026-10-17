@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -41,9 +42,9 @@ type JobApplicationFilter struct {
 	AppliedBefore *time.Time
 }
 
-func CreateJobApplication(db *sql.DB, company, roleTitle string, notes *string) (JobApplication, error) {
+func CreateJobApplication(ctx context.Context, db *sql.DB, company, roleTitle string, notes *string) (JobApplication, error) {
 
-	tx, err := db.Begin()
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return JobApplication{}, fmt.Errorf("beginning transaction: %w", err)
 	}
@@ -51,7 +52,7 @@ func CreateJobApplication(db *sql.DB, company, roleTitle string, notes *string) 
 
 	var app JobApplication
 
-	err = tx.QueryRow(
+	err = tx.QueryRowContext(ctx,
 		`INSERT INTO job_applications (company, role_title, notes)
 		VALUES ($1, $2, $3)
 		RETURNING id, company, role_title, applied_at, notes, created_at, updated_at`, company, roleTitle, notes,
@@ -61,7 +62,7 @@ func CreateJobApplication(db *sql.DB, company, roleTitle string, notes *string) 
 		return JobApplication{}, fmt.Errorf("Inserting job application: %w", err)
 	}
 
-	_, err = tx.Exec(
+	_, err = tx.ExecContext(ctx,
 		`INSERT INTO application_events (job_application_id, status) VALUES ($1, 'applied')`, app.ID,
 	)
 
@@ -77,7 +78,7 @@ func CreateJobApplication(db *sql.DB, company, roleTitle string, notes *string) 
 
 }
 
-func ListJobApplications(db *sql.DB, filter JobApplicationFilter, page, pageSize int) ([]JobApplicationSummary, int, error) {
+func ListJobApplications(ctx context.Context, db *sql.DB, filter JobApplicationFilter, page, pageSize int) ([]JobApplicationSummary, int, error) {
 
 	where := " WHERE 1=1"
 
@@ -109,7 +110,7 @@ func ListJobApplications(db *sql.DB, filter JobApplicationFilter, page, pageSize
 	}
 
 	var total int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM job_application_summary`+where, args...).Scan(&total); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM job_application_summary`+where, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("counting job applications: %w", err)
 	}
 
@@ -119,7 +120,7 @@ func ListJobApplications(db *sql.DB, filter JobApplicationFilter, page, pageSize
 		FROM job_application_summary` + where +
 		fmt.Sprintf(" ORDER BY applied_at DESC, id DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args))
 
-	rows, err := db.Query(query, args...)
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("querying job applications: %w", err)
 	}
@@ -140,10 +141,10 @@ func ListJobApplications(db *sql.DB, filter JobApplicationFilter, page, pageSize
 	return apps, total, nil
 }
 
-func GetJobApplication(db *sql.DB, id int64) (JobApplicationDetail, error) {
+func GetJobApplication(ctx context.Context, db *sql.DB, id int64) (JobApplicationDetail, error) {
 	var detail JobApplicationDetail
 
-	err := db.QueryRow(
+	err := db.QueryRowContext(ctx,
 		`SELECT id, company, role_title, applied_at, notes, current_status, current_round, status_updated_at
 		 FROM job_application_summary WHERE id = $1`, id,
 	).Scan(&detail.ID, &detail.Company, &detail.RoleTitle, &detail.AppliedAt, &detail.Notes, &detail.CurrentStatus, &detail.CurrentRound, &detail.StatusUpdatedAt)
@@ -151,7 +152,7 @@ func GetJobApplication(db *sql.DB, id int64) (JobApplicationDetail, error) {
 		return JobApplicationDetail{}, fmt.Errorf("querying job application: %w", err)
 	}
 
-	rows, err := db.Query(
+	rows, err := db.QueryContext(ctx,
 		`SELECT id, job_application_id, status, round_number, occurred_at, notes
 		 FROM application_events WHERE job_application_id = $1 ORDER BY occurred_at, id`, id,
 	)
@@ -176,11 +177,11 @@ func GetJobApplication(db *sql.DB, id int64) (JobApplicationDetail, error) {
 	return detail, nil
 }
 
-func UpdateJobApplication(db *sql.DB, id int64, company, roleTitle, notes *string) (JobApplication, error) {
+func UpdateJobApplication(ctx context.Context, db *sql.DB, id int64, company, roleTitle, notes *string) (JobApplication, error) {
 
 	var app JobApplication
 
-	err := db.QueryRow(
+	err := db.QueryRowContext(ctx,
 		`UPDATE job_applications
 		SET company = COALESCE($1, company),
 		role_title = COALESCE($2, role_title),
@@ -197,8 +198,8 @@ func UpdateJobApplication(db *sql.DB, id int64, company, roleTitle, notes *strin
 
 }
 
-func DeleteJobApplication(db *sql.DB, id int64) error {
-	result, err := db.Exec(`DELETE FROM job_applications WHERE id = $1`, id)
+func DeleteJobApplication(ctx context.Context, db *sql.DB, id int64) error {
+	result, err := db.ExecContext(ctx, `DELETE FROM job_applications WHERE id = $1`, id)
 	if err != nil {
 		return fmt.Errorf("deleting job application: %w", err)
 	}

@@ -14,7 +14,7 @@ import (
 )
 
 func TestCreateApplicationEventHandler_InvalidStatus(t *testing.T) {
-	app, err := jobtracedb.CreateJobApplication(testDB, "Acme", "SRE", nil)
+	app, err := jobtracedb.CreateJobApplication(t.Context(), testDB, "Acme", "SRE", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -54,7 +54,7 @@ The unique index in postgres prevents this too.
 This test case is done to check to see if the hTTP request returned is correct.
 */
 func TestCreateApplicationEventHandler_RoundConflict(t *testing.T) {
-	app, err := jobtracedb.CreateJobApplication(testDB, "Conflict Co", "Test Role", nil)
+	app, err := jobtracedb.CreateJobApplication(t.Context(), testDB, "Conflict Co", "Test Role", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestCreateApplicationEventHandler_RoundConflict(t *testing.T) {
 }
 
 func TestDeleteApplicationEventHandler_NotLatest(t *testing.T) {
-	app, err := jobtracedb.CreateJobApplication(testDB, "Conflict Delete Co", "Test Role", nil)
+	app, err := jobtracedb.CreateJobApplication(t.Context(), testDB, "Conflict Delete Co", "Test Role", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -123,11 +123,11 @@ func TestDeleteApplicationEventHandler_NotLatest(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	first, err := jobtracedb.CreateApplicationEvent(testDB, app.ID, "interviewing", nil)
+	first, err := jobtracedb.CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil)
 	if err != nil {
 		t.Fatalf("first CreateApplicationEvent returned error: %v", err)
 	}
-	if _, err := jobtracedb.CreateApplicationEvent(testDB, app.ID, "interviewing", nil); err != nil {
+	if _, err := jobtracedb.CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil); err != nil {
 		t.Fatalf("second CreateApplicationEvent returned error: %v", err)
 	}
 

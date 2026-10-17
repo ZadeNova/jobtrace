@@ -10,7 +10,7 @@ import (
 
 func TestCreateJobApplication(t *testing.T) {
 	notes := "Referred by a friend"
-	app, err := CreateJobApplication(testDB, "Acme Corp", "Backend Engineer", &notes)
+	app, err := CreateJobApplication(t.Context(), testDB, "Acme Corp", "Backend Engineer", &notes)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestCreateJobApplication(t *testing.T) {
 
 func TestListJobApplications(t *testing.T) {
 
-	app, err := CreateJobApplication(testDB, "ByteDance", "SRE Intern", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "ByteDance", "SRE Intern", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestListJobApplications(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	apps, _, err := ListJobApplications(testDB, JobApplicationFilter{}, 1, 100)
+	apps, _, err := ListJobApplications(t.Context(), testDB, JobApplicationFilter{}, 1, 100)
 	if err != nil {
 		t.Fatalf("ListJobApplications returned error: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestListJobApplications(t *testing.T) {
 }
 
 func TestGetJobApplication(t *testing.T) {
-	app, err := CreateJobApplication(testDB, "Initech", "Platform Engineer", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Initech", "Platform Engineer", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -91,7 +91,7 @@ func TestGetJobApplication(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	detail, err := GetJobApplication(testDB, app.ID)
+	detail, err := GetJobApplication(t.Context(), testDB, app.ID)
 	if err != nil {
 		t.Fatalf("GetJobApplication returned error: %v", err)
 	}
@@ -111,14 +111,14 @@ func TestGetJobApplication(t *testing.T) {
 }
 
 func TestGetJobApplication_NotFound(t *testing.T) {
-	_, err := GetJobApplication(testDB, -1)
+	_, err := GetJobApplication(t.Context(), testDB, -1)
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("err = %v, want sql.ErrNoRows", err)
 	}
 }
 
 func TestUpdateJobApplication(t *testing.T) {
-	app, err := CreateJobApplication(testDB, "VISA", "Software Engineer Intern", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "VISA", "Software Engineer Intern", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestUpdateJobApplication(t *testing.T) {
 	})
 
 	newNotes := "Updated after phone screen"
-	updated, err := UpdateJobApplication(testDB, app.ID, nil, nil, &newNotes)
+	updated, err := UpdateJobApplication(t.Context(), testDB, app.ID, nil, nil, &newNotes)
 	if updated.Company != "VISA" {
 		t.Errorf("Company = %q, want %q (should be unchanged)", updated.Company, "VISA")
 	}
@@ -145,14 +145,14 @@ func TestUpdateJobApplication(t *testing.T) {
 
 func TestUpdateJobApplication_NotFound(t *testing.T) {
 	notes := "doesn't matter"
-	_, err := UpdateJobApplication(testDB, -1, nil, nil, &notes)
+	_, err := UpdateJobApplication(t.Context(), testDB, -1, nil, nil, &notes)
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("err = %v, want sql.ErrNoRows", err)
 	}
 }
 
 func TestDeleteJobApplication(t *testing.T) {
-	app, err := CreateJobApplication(testDB, "Wayne Corp", "DevOps Engineer", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Wayne Corp", "DevOps Engineer", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -160,15 +160,15 @@ func TestDeleteJobApplication(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	if _, err := CreateApplicationEvent(testDB, app.ID, "interviewing", nil); err != nil {
+	if _, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil); err != nil {
 		t.Fatalf("CreateApplicationEvent returned error: %v", err)
 	}
 
-	if err := DeleteJobApplication(testDB, app.ID); err != nil {
+	if err := DeleteJobApplication(t.Context(), testDB, app.ID); err != nil {
 		t.Fatalf("DeleteJobApplication returned error: %v", err)
 	}
 
-	_, err = GetJobApplication(testDB, app.ID)
+	_, err = GetJobApplication(t.Context(), testDB, app.ID)
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("GetJobApplication after delete: err = %v, want sql.ErrNoRows", err)
 	}
@@ -184,7 +184,7 @@ func TestDeleteJobApplication(t *testing.T) {
 }
 
 func TestDeleteJobApplication_NotFound(t *testing.T) {
-	err := DeleteJobApplication(testDB, -1)
+	err := DeleteJobApplication(t.Context(), testDB, -1)
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("err = %v, want sql.ErrNoRows", err)
 	}
@@ -193,7 +193,7 @@ func TestDeleteJobApplication_NotFound(t *testing.T) {
 func TestListJobApplications_Pagination(t *testing.T) {
 	marker := "PaginationCo"
 	for i := 0; i < 3; i++ {
-		app, err := CreateJobApplication(testDB, marker, fmt.Sprintf("Role %d", i), nil)
+		app, err := CreateJobApplication(t.Context(), testDB, marker, fmt.Sprintf("Role %d", i), nil)
 		if err != nil {
 			t.Fatalf("CreateJobApplication returned error: %v", err)
 		}
@@ -204,7 +204,7 @@ func TestListJobApplications_Pagination(t *testing.T) {
 
 	filter := JobApplicationFilter{Company: &marker}
 
-	page1, total, err := ListJobApplications(testDB, filter, 1, 2)
+	page1, total, err := ListJobApplications(t.Context(), testDB, filter, 1, 2)
 	if err != nil {
 		t.Fatalf("page 1 returned error: %v", err)
 	}
@@ -215,7 +215,7 @@ func TestListJobApplications_Pagination(t *testing.T) {
 		t.Errorf("page 1 length = %d, want 2", len(page1))
 	}
 
-	page2, total, err := ListJobApplications(testDB, filter, 2, 2)
+	page2, total, err := ListJobApplications(t.Context(), testDB, filter, 2, 2)
 	if err != nil {
 		t.Fatalf("page 2 returned error: %v", err)
 	}
@@ -231,7 +231,7 @@ func TestListJobApplications_Pagination(t *testing.T) {
 		}
 	}
 
-	page3, total, err := ListJobApplications(testDB, filter, 3, 2)
+	page3, total, err := ListJobApplications(t.Context(), testDB, filter, 3, 2)
 	if err != nil {
 		t.Fatalf("page 3 returned error: %v", err)
 	}

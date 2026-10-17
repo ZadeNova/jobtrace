@@ -7,7 +7,7 @@ import (
 )
 
 func TestCreateApplicationEvent(t *testing.T) {
-	app, err := CreateJobApplication(testDB, "Avengers Corp", "Software Engineer Intern", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Avengers Corp", "Software Engineer Intern", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -15,7 +15,7 @@ func TestCreateApplicationEvent(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	event, err := CreateApplicationEvent(testDB, app.ID, "rejected", nil)
+	event, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "rejected", nil)
 	if err != nil {
 		t.Fatalf("CreateApplicationEvent returned error: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestCreateApplicationEvent(t *testing.T) {
 }
 
 func TestCreateApplicationEvent_RoundIncrement(t *testing.T) {
-	app, err := CreateJobApplication(testDB, "LexCorp", "Site Reliability Engineer", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "LexCorp", "Site Reliability Engineer", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestCreateApplicationEvent_RoundIncrement(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	first, err := CreateApplicationEvent(testDB, app.ID, "interviewing", nil)
+	first, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil)
 	if err != nil {
 		t.Fatalf("first CreateApplicationEvent returned error: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestCreateApplicationEvent_RoundIncrement(t *testing.T) {
 		t.Errorf("first RoundNumber = %v, want 1", first.RoundNumber)
 	}
 
-	second, err := CreateApplicationEvent(testDB, app.ID, "interviewing", nil)
+	second, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil)
 	if err != nil {
 		t.Fatalf("second CreateApplicationEvent returned error: %v", err)
 	}
@@ -58,14 +58,14 @@ func TestCreateApplicationEvent_RoundIncrement(t *testing.T) {
 }
 
 func TestCreateApplicationEvent_NotFound(t *testing.T) {
-	_, err := CreateApplicationEvent(testDB, -1, "applied", nil)
+	_, err := CreateApplicationEvent(t.Context(), testDB, -1, "applied", nil)
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("err = %v, want sql.ErrNoRows", err)
 	}
 }
 
 func TestDeleteApplicationEvent(t *testing.T) {
-	app, err := CreateJobApplication(testDB, "Oscorp", "Research Scientist", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Oscorp", "Research Scientist", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -73,12 +73,12 @@ func TestDeleteApplicationEvent(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	event, err := CreateApplicationEvent(testDB, app.ID, "interviewing", nil)
+	event, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil)
 	if err != nil {
 		t.Fatalf("CreateApplicationEvent returned error: %v", err)
 	}
 
-	if err := DeleteApplicationEvent(testDB, app.ID, event.ID); err != nil {
+	if err := DeleteApplicationEvent(t.Context(), testDB, app.ID, event.ID); err != nil {
 		t.Fatalf("DeleteApplicationEvent returned error: %v", err)
 	}
 
@@ -93,14 +93,14 @@ func TestDeleteApplicationEvent(t *testing.T) {
 }
 
 func TestDeleteApplicationEvent_NotFound(t *testing.T) {
-	err := DeleteApplicationEvent(testDB, -1, -1)
+	err := DeleteApplicationEvent(t.Context(), testDB, -1, -1)
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("err = %v, want sql.ErrNoRows", err)
 	}
 }
 
 func TestDeleteApplicationEvent_WrongApplication(t *testing.T) {
-	appA, err := CreateJobApplication(testDB, "Company A", "Role A", nil)
+	appA, err := CreateJobApplication(t.Context(), testDB, "Company A", "Role A", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication (A) returned error: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestDeleteApplicationEvent_WrongApplication(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, appA.ID)
 	})
 
-	appB, err := CreateJobApplication(testDB, "Company B", "Role B", nil)
+	appB, err := CreateJobApplication(t.Context(), testDB, "Company B", "Role B", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication (B) returned error: %v", err)
 	}
@@ -116,12 +116,12 @@ func TestDeleteApplicationEvent_WrongApplication(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, appB.ID)
 	})
 
-	eventA, err := CreateApplicationEvent(testDB, appA.ID, "interviewing", nil)
+	eventA, err := CreateApplicationEvent(t.Context(), testDB, appA.ID, "interviewing", nil)
 	if err != nil {
 		t.Fatalf("CreateApplicationEvent returned error: %v", err)
 	}
 
-	err = DeleteApplicationEvent(testDB, appB.ID, eventA.ID)
+	err = DeleteApplicationEvent(t.Context(), testDB, appB.ID, eventA.ID)
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("err = %v, want sql.ErrNoRows", err)
 	}
@@ -137,7 +137,7 @@ func TestDeleteApplicationEvent_WrongApplication(t *testing.T) {
 }
 
 func TestDeleteApplicationEvent_NotLatest(t *testing.T) {
-	app, err := CreateJobApplication(testDB, "Stark Industries", "Engineer", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Stark Industries", "Engineer", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -145,15 +145,15 @@ func TestDeleteApplicationEvent_NotLatest(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	first, err := CreateApplicationEvent(testDB, app.ID, "interviewing", nil)
+	first, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil)
 	if err != nil {
 		t.Fatalf("first CreateApplicationEvent returned error: %v", err)
 	}
-	if _, err := CreateApplicationEvent(testDB, app.ID, "interviewing", nil); err != nil {
+	if _, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil); err != nil {
 		t.Fatalf("second CreateApplicationEvent returned error: %v", err)
 	}
 
-	err = DeleteApplicationEvent(testDB, app.ID, first.ID)
+	err = DeleteApplicationEvent(t.Context(), testDB, app.ID, first.ID)
 	if !errors.Is(err, ErrEventNotDeletable) {
 		t.Errorf("err = %v, want ErrEventNotDeletable", err)
 	}
@@ -168,7 +168,7 @@ func TestDeleteApplicationEvent_NotLatest(t *testing.T) {
 }
 
 func TestDeleteApplicationEvent_OnlyEvent(t *testing.T) {
-	app, err := CreateJobApplication(testDB, "Wayne Enterprises", "Analyst", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Wayne Enterprises", "Analyst", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestDeleteApplicationEvent_OnlyEvent(t *testing.T) {
 		t.Fatalf("finding initial event: %v", err)
 	}
 
-	err = DeleteApplicationEvent(testDB, app.ID, eventID)
+	err = DeleteApplicationEvent(t.Context(), testDB, app.ID, eventID)
 	if !errors.Is(err, ErrEventNotDeletable) {
 		t.Errorf("err = %v, want ErrEventNotDeletable", err)
 	}
@@ -191,7 +191,7 @@ func TestDeleteApplicationEvent_OnlyEvent(t *testing.T) {
 // it exactly. When that happens the timeline's last event, the summary view's current
 // status and the event DeleteApplicationEvent accepts must still agree.
 func TestEventOrderTiebreakOnEqualTimestamps(t *testing.T) {
-	app, err := CreateJobApplication(testDB, "Tiebreak Co", "Backend Engineer", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Tiebreak Co", "Backend Engineer", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -217,7 +217,7 @@ func TestEventOrderTiebreakOnEqualTimestamps(t *testing.T) {
 		t.Fatalf("querying newest event id: %v", err)
 	}
 
-	detail, err := GetJobApplication(testDB, app.ID)
+	detail, err := GetJobApplication(t.Context(), testDB, app.ID)
 	if err != nil {
 		t.Fatalf("GetJobApplication returned error: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestEventOrderTiebreakOnEqualTimestamps(t *testing.T) {
 	}
 
 	// The event the timeline shows last is the one the server lets you delete.
-	if err := DeleteApplicationEvent(testDB, app.ID, thirdID); err != nil {
+	if err := DeleteApplicationEvent(t.Context(), testDB, app.ID, thirdID); err != nil {
 		t.Errorf("deleting the timeline's last event returned error: %v", err)
 	}
 }

@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -16,8 +17,8 @@ type ApplicationEvent struct {
 	Notes            *string   `json:"notes"`
 }
 
-func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, notes *string) (ApplicationEvent, error) {
-	tx, err := db.Begin()
+func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID int64, status string, notes *string) (ApplicationEvent, error) {
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return ApplicationEvent{}, fmt.Errorf("beginning transaction: %w", err)
 	}
@@ -27,7 +28,7 @@ func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, n
 	// round number read below cannot go stale between the SELECT and the INSERT. It also
 	// doubles as the existence check: a missing application gives sql.ErrNoRows.
 	var lockedID int64
-	err = tx.QueryRow(`SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
+	err = tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
 	if err != nil {
 		return ApplicationEvent{}, fmt.Errorf("checking job application exists: %w", err)
 	}
@@ -37,7 +38,7 @@ func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, n
 	var roundNumber *int
 	if status == "interviewing" {
 		var next int
-		err := tx.QueryRow(
+		err := tx.QueryRowContext(ctx,
 			`SELECT COALESCE(MAX(round_number), 0) + 1
 			 FROM application_events
 			 WHERE job_application_id = $1 AND status = 'interviewing'`,
@@ -50,7 +51,7 @@ func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, n
 	}
 
 	var event ApplicationEvent
-	err = tx.QueryRow(
+	err = tx.QueryRowContext(ctx,
 		`INSERT INTO application_events (job_application_id, status, round_number, notes)
 		 VALUES ($1, $2, $3, $4)
 		 RETURNING id, job_application_id, status, round_number, occurred_at, notes`,
@@ -71,8 +72,8 @@ func CreateApplicationEvent(db *sql.DB, jobApplicationID int64, status string, n
 // application's history: only the latest event can go, and never the only one.
 var ErrEventNotDeletable = errors.New("only the latest event can be deleted, and never the only event")
 
-func DeleteApplicationEvent(db *sql.DB, jobApplicationID, eventID int64) error {
-	tx, err := db.Begin()
+func DeleteApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID, eventID int64) error {
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
 	}
@@ -81,14 +82,14 @@ func DeleteApplicationEvent(db *sql.DB, jobApplicationID, eventID int64) error {
 	// Locking the parent row blocks concurrent event inserts (their foreign key
 	// check needs a conflicting lock on it), so "latest" can't change under us.
 	var lockedID int64
-	err = tx.QueryRow(`SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
+	err = tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
 	if err != nil {
 		return fmt.Errorf("locking job application: %w", err)
 	}
 
 	var latestID int64
 	var total int
-	err = tx.QueryRow(
+	err = tx.QueryRowContext(ctx,
 		`SELECT id, (SELECT COUNT(*) FROM application_events WHERE job_application_id = $1)
 		 FROM application_events
 		 WHERE job_application_id = $1
@@ -102,7 +103,7 @@ func DeleteApplicationEvent(db *sql.DB, jobApplicationID, eventID int64) error {
 
 	if eventID != latestID {
 		var exists int
-		err := tx.QueryRow(
+		err := tx.QueryRowContext(ctx,
 			`SELECT 1 FROM application_events WHERE id = $1 AND job_application_id = $2`,
 			eventID, jobApplicationID,
 		).Scan(&exists)
@@ -116,7 +117,7 @@ func DeleteApplicationEvent(db *sql.DB, jobApplicationID, eventID int64) error {
 		return ErrEventNotDeletable
 	}
 
-	if _, err := tx.Exec(`DELETE FROM application_events WHERE id = $1`, eventID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM application_events WHERE id = $1`, eventID); err != nil {
 		return fmt.Errorf("deleting application event: %w", err)
 	}
 

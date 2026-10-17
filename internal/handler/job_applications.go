@@ -41,7 +41,7 @@ func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		app, err := jobtracedb.CreateJobApplication(db, req.Company, req.RoleTitle, req.Notes)
+		app, err := jobtracedb.CreateJobApplication(r.Context(), db, req.Company, req.RoleTitle, req.Notes)
 
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "creation of job application failed")
@@ -135,7 +135,7 @@ func ListJobApplicationsHandler(db *sql.DB) http.HandlerFunc {
 		}
 		pageSize = min(pageSize, maxPageSize)
 
-		apps, total, err := jobtracedb.ListJobApplications(db, filter, page, pageSize)
+		apps, total, err := jobtracedb.ListJobApplications(r.Context(), db, filter, page, pageSize)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to list job applications")
 			logError(r, "list_job_applications_handler failed", err)
@@ -165,7 +165,7 @@ func GetJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		detail, err := jobtracedb.GetJobApplication(db, id)
+		detail, err := jobtracedb.GetJobApplication(r.Context(), db, id)
 
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
@@ -211,7 +211,7 @@ func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		// Call the Database function to update the JobApplication!
-		app, err := jobtracedb.UpdateJobApplication(db, id, req.Company, req.RoleTitle, req.Notes)
+		app, err := jobtracedb.UpdateJobApplication(r.Context(), db, id, req.Company, req.RoleTitle, req.Notes)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				writeError(w, http.StatusNotFound, "job application not found")
@@ -237,7 +237,7 @@ func DeleteJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		err = jobtracedb.DeleteJobApplication(db, id)
+		err = jobtracedb.DeleteJobApplication(r.Context(), db, id)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				writeError(w, http.StatusNotFound, "job application not found")

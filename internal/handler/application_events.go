@@ -46,7 +46,7 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		event, err := jobtracedb.CreateApplicationEvent(db, jobApplicationID, req.Status, req.Notes)
+		event, err := jobtracedb.CreateApplicationEvent(r.Context(), db, jobApplicationID, req.Status, req.Notes)
 
 		if err != nil {
 			// Check existence first so a bad jobApplicationID surfaces as sql.ErrNoRows,
@@ -89,7 +89,7 @@ func DeleteApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		err = jobtracedb.DeleteApplicationEvent(db, jobApplicationID, eventID)
+		err = jobtracedb.DeleteApplicationEvent(r.Context(), db, jobApplicationID, eventID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				writeError(w, http.StatusNotFound, "application event not found")

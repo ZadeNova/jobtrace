@@ -48,7 +48,7 @@ func TestCreateJobApplicationHandler_MissingCompany(t *testing.T) {
 }
 
 func TestListJobApplicationsHandler_Envelope(t *testing.T) {
-	app, err := jobtracedb.CreateJobApplication(testDB, "EnvelopeCo", "SRE", nil)
+	app, err := jobtracedb.CreateJobApplication(t.Context(), testDB, "EnvelopeCo", "SRE", nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}

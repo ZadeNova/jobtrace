@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 )
@@ -25,10 +26,10 @@ type FlowEdge struct {
 	Count int    `json:"count"`
 }
 
-func GetFunnelSummary(db *sql.DB) (FunnelSummary, error) {
+func GetFunnelSummary(ctx context.Context, db *sql.DB) (FunnelSummary, error) {
 	var s FunnelSummary
 
-	err := db.QueryRow(
+	err := db.QueryRowContext(ctx,
 		`SELECT
 			(SELECT COUNT(*) FROM job_applications),
 			(SELECT COUNT(DISTINCT job_application_id) FROM application_events WHERE status = 'interviewing'),
@@ -55,8 +56,8 @@ func GetFunnelSummary(db *sql.DB) (FunnelSummary, error) {
 // from the flow and the "applied" node would not add up to the total.
 const FlowNoUpdateYet = "no_update_yet"
 
-func GetApplicationFlow(db *sql.DB) ([]FlowEdge, error) {
-	rows, err := db.Query(`
+func GetApplicationFlow(ctx context.Context, db *sql.DB) ([]FlowEdge, error) {
+	rows, err := db.QueryContext(ctx, `
 		WITH labeled_events AS (
 			SELECT
 				id,
@@ -109,8 +110,8 @@ func GetApplicationFlow(db *sql.DB) ([]FlowEdge, error) {
 	return edges, nil
 }
 
-func GetStatusBreakdown(db *sql.DB) ([]StatusCount, error) {
-	rows, err := db.Query(`
+func GetStatusBreakdown(ctx context.Context, db *sql.DB) ([]StatusCount, error) {
+	rows, err := db.QueryContext(ctx, `
 		SELECT current_status, COUNT(*) AS count
 		FROM job_application_summary
 		WHERE current_status IS NOT NULL
