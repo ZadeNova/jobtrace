@@ -22,16 +22,16 @@ HTML, CSS and JavaScript with Alpine.js and Plotly. No build step, no Node. It a
 in Docker Compose.
 
 For observability there's Prometheus for metrics, JSON logs that Alloy ships to Loki, and
-Grafana on top. Traces (OpenTelemetry and Tempo) are partly done: each API request becomes a
-trace in Tempo and its log lines carry the trace ID, but Grafana doesn't link the two yet.
+Grafana on top. Traces (OpenTelemetry and Tempo) are in too: each API request becomes a trace,
+its log lines carry the trace ID, and Grafana links a log line to its trace and back.
 
 Why I picked things the way I did is in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
 
 ## Not finished
 
-The Grafana links between logs and traces, alerts (the dashboards show request rate,
-errors, latency, database pool use and recent errors, but nothing warns me when something
-breaks), and putting it on the Raspberry Pi I want to run it on.
+Alerts (the dashboards show request rate, errors, latency, database pool use and recent
+errors, but nothing warns me when something breaks), and putting it on the Raspberry Pi I
+want to run it on.
 [Operations-Gaps.md](Operations-Gaps.md) lists the rough edges and
 [Phase_3.MD](Phase_3.MD) has the order I'm doing things in.
 

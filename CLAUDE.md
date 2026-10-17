@@ -32,11 +32,11 @@ a workaround silently.
   in from the start (not deferred).
 - **M2** (done): Search/filter/aggregation. This is the designated scope-trim lever — if I'm
   behind schedule, cut here first, not M3.
-- **M3** (in progress — metrics and logs done, traces remaining): Full observability stack
-  (OTel → Prometheus + Loki + Tempo → Grafana). This milestone is the project's main
-  differentiator — treat it as the highest-priority piece to get right. The synthetic load
-  generator originally scoped here is deferred until after the frontend is built (see
-  `Phase_3.MD`); the frontend is now built, so it is the next piece after traces.
+- **M3** (done): Full observability stack (OTel → Prometheus + Loki + Tempo → Grafana), with
+  logs and traces linked both ways in Grafana. This milestone is the project's main
+  differentiator. The synthetic load generator originally scoped here was deferred until after
+  the frontend (see `Phase_3.MD`); the frontend is built, so the load generator is the next
+  piece.
 
 Status here is kept current by the docs rule below, so don't treat "(current)" labels from
 older notes as authoritative.
