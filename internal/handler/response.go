@@ -13,7 +13,7 @@ import (
 // X-Request-Id header and is shown to the user on a 500, so this is what makes that
 // reference findable in the logs.
 func logError(r *http.Request, msg string, err error) {
-	slog.Error(msg,
+	slog.ErrorContext(r.Context(), msg,
 		"request_id", middleware.RequestIDFromContext(r.Context()),
 		"error", err,
 	)

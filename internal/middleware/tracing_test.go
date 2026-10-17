@@ -48,3 +48,23 @@ func TestTracingOnlyTracesAPIPaths(t *testing.T) {
 		})
 	}
 }
+
+func TestTracingSkipsAnEmptyRequestID(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	t.Cleanup(func() { otel.SetTracerProvider(noop.NewTracerProvider()) })
+
+	// No RequestID middleware in front, so the context has no request ID.
+	handler := Tracing(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/x", nil))
+
+	spans := recorder.Ended()
+	if len(spans) != 1 {
+		t.Fatalf("expected 1 span, got %d", len(spans))
+	}
+	for _, a := range spans[0].Attributes() {
+		if a.Key == "request_id" {
+			t.Errorf("span has request_id=%q, want the attribute left off", a.Value.AsString())
+		}
+	}
+}

@@ -67,8 +67,9 @@ func readyzHandler(db *sql.DB) http.HandlerFunc {
 func main() {
 
 	// JSON on stdout so Alloy can parse the fields into Loki. Set first, so every line the
-	// process writes (including the log package's) is JSON.
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+	// process writes (including the log package's) is JSON. The trace handler adds trace_id
+	// and span_id to lines logged with a context that carries a span.
+	slog.SetDefault(slog.New(telemetry.NewTraceHandler(slog.NewJSONHandler(os.Stdout, nil))))
 
 	if err := godotenv.Load(); err != nil {
 		slog.Info("no .env file found, relying on real environment variables")

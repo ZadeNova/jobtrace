@@ -54,7 +54,9 @@ func Logging(next http.Handler) http.Handler {
 		httpRequestsTotal.WithLabelValues(r.Pattern, strconv.Itoa(rec.status)).Inc()
 		httpRequestDuration.WithLabelValues(r.Pattern).Observe(duration.Seconds())
 
-		slog.Info(
+		// InfoContext, not Info: the context carries the span, which is how the log handler
+		// adds trace_id and span_id.
+		slog.InfoContext(r.Context(),
 			"request completed",
 			"request_id", RequestIDFromContext(r.Context()),
 			"method", r.Method,
