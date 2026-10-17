@@ -12,12 +12,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/XSAM/otelsql"
 	"github.com/joho/godotenv"
 
 	"github.com/ZadeNova/jobtrace/internal/config"
 	jobtracedb "github.com/ZadeNova/jobtrace/internal/db"
 	"github.com/ZadeNova/jobtrace/internal/handler"
 	"github.com/ZadeNova/jobtrace/internal/middleware"
+	"github.com/ZadeNova/jobtrace/internal/telemetry"
 	_ "github.com/lib/pq"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
@@ -91,7 +93,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	db, err := sql.Open("postgres", dsn)
+	// Spans are batched and sent in the background, so a Tempo outage cannot stop requests.
+	// Init only fails on bad configuration, never on an unreachable collector.
+	shutdownTracing, err := telemetry.Init(context.Background())
+	if err != nil {
+		slog.Error("failed to set up tracing", "error", err)
+		os.Exit(1)
+	}
+
+	db, err := otelsql.Open("postgres", dsn)
 	if err != nil {
 		slog.Error("failed to open db", "error", err)
 		os.Exit(1)
@@ -133,7 +143,9 @@ func main() {
 	// directory, like migrations (the Dockerfile copies web/ to /web).
 	mux.Handle("GET /", handler.StaticHandler("web/static"))
 
-	handlerChain := middleware.RequestID(middleware.Logging(middleware.MaxBodyBytes(maxBodyBytes)(mux)))
+	// Tracing is outermost so the span is already in the request context when RequestID and
+	// Logging run.
+	handlerChain := middleware.Tracing(middleware.RequestID(middleware.Logging(middleware.MaxBodyBytes(maxBodyBytes)(mux))))
 
 	srv := &http.Server{
 		Addr:              ":8080",
@@ -170,6 +182,12 @@ func main() {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("graceful shutdown did not complete", "error", err)
+	}
+
+	// Flush the spans of the requests that just finished. It shares shutdownCtx so the server
+	// and the flush together stay inside the deadline Docker allows before SIGKILL.
+	if err := shutdownTracing(shutdownCtx); err != nil {
+		slog.Error("flushing traces failed", "error", err)
 	}
 
 	slog.Info("server stopped")
