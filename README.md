@@ -32,8 +32,9 @@ Why I picked things the way I did is in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.m
 Alerts (the dashboards show request rate, errors, latency, database pool use and recent
 errors, but nothing warns me when something breaks), and putting it on the Raspberry Pi I
 want to run it on.
-[Operations-Gaps.md](Operations-Gaps.md) lists the rough edges and
-[Phase_3.MD](Phase_3.MD) has the order I'm doing things in.
+[code_review_fixes.md](code_review_fixes.md) and [TODO_FIXES.MD](TODO_FIXES.MD) list the rough
+edges and the order I'm fixing them in. [Phase_3.MD](Phase_3.MD) records how the observability
+work was sequenced.
 
 ## Running it
 

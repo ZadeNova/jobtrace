@@ -1,0 +1,69 @@
+# Code review fixes
+
+Plan for the issues from the full review on 2026-12-17 (commit `9c6a357`). Security and
+reliability are tracked here; the other categories are in [TODO_FIXES.MD](TODO_FIXES.MD).
+
+Status: **Agreed** (will do) · **Accepted risk** (not fixing) · **Discuss** (details open) ·
+**Open** (not decided yet)
+
+## Order of work
+
+1. Fix most of the bugs, in small increments, each committed and checked on its own.
+2. Review the codebase again.
+3. Fix what that review finds.
+4. Then either deploy, or do the enhancements first (Kubernetes and other infra/SWE work).
+
+## Setup decisions
+
+- Access over Tailscale, on a personal network.
+- Pi: 4 GB RAM, 512 GB SSD. It already runs Grafana, Prometheus, node exporter and
+  recall-dsa (another Go project).
+- Ports already taken on the Pi: 8080 (recall-dsa, bound to the Tailscale address only), 3000
+  (Grafana), 9090 (Prometheus), 9100 (node exporter). JobTrace must not use these.
+- On the Pi, JobTrace reuses the existing Grafana and Prometheus. The full stack stays runnable
+  from this repo on a PC, and the scrape job, data sources and dashboard stay as files in the repo.
+- SEC1 addresses: app on port 8081 at the Tailscale address (set in `.env`, localhost by
+  default); Postgres, Loki and Tempo on localhost; Alloy not published.
+
+## The Pi's existing monitoring (checked 2026-12-17)
+
+- Grafana 13.2.1 and Prometheus run from `~/homelab/monitoring/docker-compose.yml`, with host
+  networking and `restart: unless-stopped`.
+- Both keep their data in named volumes, so recreating a container keeps dashboards and metrics.
+- `prometheus.yml` is a file next to that Compose file. Grafana has no provisioning mounts yet.
+
+## Plan for reusing it
+
+- Back up `prometheus.yml` and the Compose file before editing them.
+- Recreate Grafana without pulling, so its version doesn't change.
+- Use Pi-specific data source settings: `localhost` URLs instead of container names. Add a
+  Prometheus data source with uid `prometheus` (the dashboard expects it), under a new name and
+  not as the default, so the existing dashboards are untouched. Add Loki and Tempo.
+
+## To check before deploying
+
+- The existing dashboards and scrape jobs still work after the changes.
+- After a reboot, the app can still bind to the Tailscale address.
+
+## Security
+
+| ID | Severity | Item | Status |
+|---|---|---|---|
+| SEC1 | High | Publish ports only on the addresses listed under Setup decisions | Agreed |
+| SEC2 | High | No login on the API; access is limited by the network instead | Accepted risk |
+| SEC3 | High | Replace default passwords, set in `.env` (Grafana's also needs passing through in Compose) | Agreed |
+| SEC4 | High | Alloy runs as root with the Docker socket; revisit with Kubernetes | Accepted risk |
+| SEC5 | Medium | Accept only JSON request bodies | Agreed |
+| SEC6 | Medium | Run the app container as non-root | Agreed |
+| SEC7 | Low | Add basic security headers | Agreed |
+| SEC8 | Low | Don't trust incoming trace headers | Agreed |
+
+## Reliability and data safety
+
+| ID | Item | Status |
+|---|---|---|
+| REL1 | Add `restart: unless-stopped` to every service. Check: restart Docker, then reboot the Pi | Agreed |
+| REL2 | Database backups, planned and built last, but in place before real data goes on the Pi. Proposed: nightly `pg_dump` to the SSD, 14 days kept, copied to the PC now and then, restore tested | Agreed (last) |
+| REL3 | Memory limits: app 64 MiB (plus `GOMEMLIMIT`), Postgres 256, Loki 192, Tempo 256, Alloy 128; adjust after a week on the Pi. Do before REL2, together with REL1 so a killed container restarts | Agreed |
+| REL4 | Escape the database connection string, with a test | Agreed |
+| REL5 | Stop creating the test database in the deployed Postgres (suggested: skip for now) | Open |

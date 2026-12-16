@@ -1,0 +1,64 @@
+# TODO fixes
+
+Findings from the full review on 2026-12-17 (commit `9c6a357`) that haven't been discussed yet.
+Security and reliability are in [code_review_fixes.md](code_review_fixes.md). "Before deploy"
+marks the items suggested as blockers for the Pi.
+
+## Dependencies and builds
+
+| ID | Severity | Item | Why it matters | Before deploy |
+|---|---|---|---|---|
+| DEP1 | High | Upgrade Go and `x/net` | Known vulnerabilities the code can reach, including a server crash | Yes |
+| DEP2 | Medium | Pin Docker images | The same files can build something different later | Yes |
+| DEP3 | Medium | Pin the Go toolchain and CI actions; update the actions | Builds aren't reproducible; a tag can be repointed | |
+| DEP4 | Low | Update modules and libraries | Easier in small steps. Plotly is a major jump, so re-test the Sankey | |
+| DEP5 | Low | Dockerfile tidy-up (`-trimpath`, base image, filename) | Smaller, cleaner image | |
+
+## Observability
+
+| ID | Severity | Item | Why it matters | Before deploy |
+|---|---|---|---|---|
+| OBS1 | Medium | Recover and record panics | The worst failures don't reach the error panel or metrics | |
+| OBS2 | Medium | Exclude Prometheus scrapes from dashboard panels | Error rate and latency are misleading | |
+| OBS3 | Medium | Don't log cancelled requests as errors | False errors hide real ones | |
+| OBS4 | Low | Collect only JobTrace's container logs | On the Pi it would also collect recall-dsa's and the monitoring logs | Yes |
+| OBS5 | Medium | "Rate (per-route)" panel has a saved override hiding every real route | The panel shows none of the real traffic | |
+
+## Backend logic
+
+| ID | Severity | Item | Why it matters |
+|---|---|---|---|
+| API1 | Medium | Allow setting application and event dates (a design change) | Past applications and interviews can't be recorded |
+| API2 | Low | Huge page numbers and NUL characters cause a 500; no length limits | Bad input should get a clear 400 |
+| API3 | Low | Unknown JSON fields are ignored; text isn't trimmed | A typo looks like a successful update |
+| API4 | Low | Escape `%` and `_` in search | They act as wildcards |
+| API5 | Low | POST to an unknown path returns 405 | It should be a JSON 404 |
+| API6 | Low | Related reads aren't in one transaction | Totals and rows can disagree |
+| API7 | Low | Offer rate of interviews can exceed 100% | Offers without an interview are counted |
+| API8 | Low | Database allows a missing round number or empty company | Manual edits can break the flow chart |
+| API9 | Low | `PATCH` can't set `notes` back to null (usually not worth fixing) | A missing value and `null` both mean "leave unchanged" |
+| API10 | Low | No rules on status order; decide whether to add any | Any status can follow any other, which gives odd data and loops in the Sankey |
+
+## Frontend
+
+| ID | Severity | Item | Why it matters |
+|---|---|---|---|
+| UI1 | Medium | Chart drawing errors aren't caught | The page says "Loading" forever |
+| UI2 | Low | Long names and URLs don't wrap | The page scrolls sideways on phones |
+| UI3 | Low | Keyboard focus is lost after confirming a delete | Harder with a keyboard or screen reader |
+| UI4 | Low | Data doesn't load on older browsers | For example iOS Safari before 17.4 |
+| UI5 | Medium | Applications table is clipped at phone width | Status is cut off and dates are off screen |
+
+## Tests, CI, code and docs
+
+| ID | Severity | Item | Why it matters |
+|---|---|---|---|
+| QA1 | Low | Missing tests (handlers, filters, migrations, frontend) | Changes can break things unnoticed |
+| QA2 | Low | Fragile test setup (shared database, hardcoded host) | Flaky or machine-dependent results |
+| QA3 | Low | CI has no vulnerability scan, static analysis or image build | DEP1 went unnoticed |
+| QA4 | Low | Static analysis warnings and repeated code | Harder to maintain |
+| QA5 | Low | Add `.gitattributes` with LF line endings | Windows, WSL and Linux disagree about the files |
+| QA6 | Low | Ignore `RESUME_BULLETS.md` | `git add .` would publish personal notes |
+| DOC1 | Low | README says there is no concurrency | It's false |
+| DOC2 | Low | Outdated notes (Plotly version, Sankey loops, out-of-scope list in `CLAUDE.md`) | Docs should match the code |
+| DOC3 | Low | `CLAUDE.md` implies OpenTelemetry feeds Prometheus | It only does traces; matters for resume wording |
