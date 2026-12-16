@@ -2,44 +2,63 @@
 
 ## Project
 
-JobTrace — a single-user job application tracking API with a full observability stack.
-Portfolio project targeting backend, SRE, and DevOps internship roles. Business logic is
-intentionally simple; the point is engineering depth (backend fundamentals + observability),
+JobTrace — a single-user job application tracker with a full observability stack, deployed to a
+Raspberry Pi. It is a portfolio project on two resumes, a software engineering one and an
+infrastructure one, targeting Backend, DevOps, SRE and Cloud Engineering roles. Business logic is
+intentionally simple; the point is engineering depth (backend, observability, infrastructure),
 not feature breadth.
 
 ## Stack
 
+**Application**
 - Go 1.26, stdlib `net/http` only (no third-party router or framework)
-- PostgreSQL via `database/sql` — no ORM/query builder. sqlc was considered during M1
-  and deliberately dropped once a DB-backed test suite existed (see `DESIGN_DECISIONS.md`)
-- Docker Compose for local deployment through all milestones
-- Observability: OpenTelemetry (instrumentation) → Prometheus (metrics) + Loki (logs,
-  shipped via Grafana Alloy — Promtail is EOL) + Grafana Tempo (traces) → Grafana
-  (visualization/correlation)
+- PostgreSQL 16 via `database/sql` and `lib/pq` — no ORM or query builder. sqlc was considered and
+  dropped once a DB-backed test suite existed (see `DESIGN_DECISIONS.md`)
+- golang-migrate for schema migrations, run at startup; godotenv for local `.env` files
+- Frontend: HTML, CSS and vanilla JS, Alpine.js (self-hosted), Plotly.js (pinned CDN script)
 
-## Explicitly out of scope
+**Observability** (all viewed in Grafana)
+- Metrics: Prometheus `client_golang` → Prometheus
+- Logs: `slog` JSON on stdout → Grafana Alloy → Loki (Promtail is EOL)
+- Traces: OpenTelemetry SDK, `otelhttp` and `otelsql` → Tempo. OpenTelemetry is used for traces
+  only, not metrics
 
-Kubernetes, Terraform/IaC, CI/CD pipelines, Redis, Kafka, RabbitMQ, any web framework
-(chi, gin, echo, etc.), heavyweight load testing.
-Do not suggest, scaffold, or default toward any of these unless I explicitly bring them up
-first. If a request seems to require one of these, say so and ask rather than substituting
-a workaround silently.
+**Infrastructure**
+- Docker and Docker Compose
+- GitHub Actions CI: format, build, vet, tests with the race detector
+- Planned: Kubernetes (distribution not yet chosen) and a fuller CI pipeline
 
-## Milestones
+## Current phase
 
-- **M0** (done): stdlib `net/http` server, `/healthz` endpoint, Docker Compose w/ Postgres.
-- **M1** (done): CRUD via raw `database/sql`. Structured logging + request-ID middleware, built
-  in from the start (not deferred).
-- **M2** (done): Search/filter/aggregation. This is the designated scope-trim lever — if I'm
-  behind schedule, cut here first, not M3.
-- **M3** (done): Full observability stack (OTel → Prometheus + Loki + Tempo → Grafana), with
-  logs and traces linked both ways in Grafana. This milestone is the project's main
-  differentiator. The synthetic load generator originally scoped here was deferred until after
-  the frontend (see `Phase_3.MD`); the frontend is built, so the load generator is the next
-  piece.
+M0 to M3 (server, CRUD, search and stats, observability) and the frontend are done.
 
-Status here is kept current by the docs rule below, so don't treat "(current)" labels from
-older notes as authoritative.
+1. Fix most of the bugs from the 2026-12-17 review.
+2. Review the codebase again.
+3. Fix what that review finds.
+4. Then deploy, or do the enhancements first (Kubernetes, CI pipeline, other infra and SWE work).
+
+Open issues are tracked in `code_review_fixes.md` (security, reliability, order of work) and
+`TODO_FIXES.MD` (everything else). The synthetic load generator is optional.
+
+## Scope
+
+In scope when the current phase reaches them: Kubernetes, CI/CD pipelines.
+
+Not in scope unless I bring it up: Terraform or other infrastructure-as-code, Redis, Kafka,
+RabbitMQ, any Go web framework (chi, gin, echo, etc.), heavyweight load testing. If a request
+seems to need one of these, say so and ask rather than substituting a workaround silently.
+
+## Raspberry Pi constraints
+
+- 4 GB RAM and a 512 GB SSD, running Ubuntu. Confirm it is 64-bit (`uname -m` should say
+  `aarch64`) before relying on ARM64 images.
+- Accessed over Tailscale on a personal network. Don't commit its addresses.
+- Other services already run there and must keep working: recall-dsa (another Go project),
+  Grafana, Prometheus and node exporter.
+- Ports taken: 22, 3000, 8080, 9090, 9100.
+- JobTrace reuses the Pi's Grafana and Prometheus. The full stack must still run from this repo
+  on a PC.
+- Memory is the tight resource. Say what any addition costs, and check the whole stack still fits.
 
 ## Frontend
 
@@ -47,114 +66,106 @@ Scoped in `frontend.md` (scope, screens, flows, implementation rules) and styled
 `design.md` (themes, tokens, typography, components), both at the repo root — read both in full
 before touching frontend code, and update them in the same change as any frontend edit.
 
-- Plain HTML + CSS + vanilla JS. No React/Vue/JSX, no htmx, no Node, no npm, no build step of any kind.
-- Alpine.js (self-hosted under `web/static/vendor/`) for reactive state (list/detail/form views). Plotly.js (CDN
-  `<script>`) for charts, including a Sankey view of application stages.
-- Static files served from `web/static/` by the same Go binary/port as the API
-  (`http.FileServer`, mounted at `/`) — same origin as the API, so no CORS config needed.
-- All data access goes through the existing JSON API via `fetch()` — no new endpoints
-  invented client-side without checking `internal/handler/` for the real route/shape first.
-
-**Process note:** the "How to work with me" rules below (hints-before-solutions, Socratic
-back-and-forth, teaching the underlying concept) are calibrated for backend work, where I'm
-actively trying to learn. For frontend work specifically, implement directly per the brief's
-functional/design requirements instead — I'm not trying to learn frontend deeply here. Still
-flag anything genuinely consequential (e.g. an API shape that doesn't support something the
-frontend needs) rather than deciding it or working around it silently.
+- No React/Vue/JSX, no htmx, no Node, no npm, no build step of any kind.
+- Static files are served from `web/static/` by the same Go binary and port as the API, so no
+  CORS config is needed.
+- All data access goes through the existing JSON API via `fetch()` — check `internal/handler/`
+  for the real route and shape first.
+- I'm not trying to learn frontend deeply: explain frontend work when I ask. Still flag anything
+  consequential, such as an API shape that doesn't support what the frontend needs.
 
 ## Repo layout
 
-- `cmd/server/` — entrypoint only (`main.go`): wires dependencies, starts the server. No
-  business logic here.
+- `cmd/server/` — entrypoint only: wires dependencies and starts the server. No business logic.
 - `internal/handler/` — HTTP layer: parses requests, calls into `db`, writes responses.
-- `internal/db/` — data layer: connections, queries, returns Go structs. No HTTP concerns.
-- `internal/middleware/` — cross-cutting request logic (request-ID, logging, later OTel).
-- `internal/config/` — loads env vars/settings into a typed struct once at startup.
-- `web/static/` — frontend static assets (HTML/CSS/JS), served directly by `http.FileServer`.
-  No build step, no Node — see `frontend.md` and `design.md`.
-  Keep layers separated: `handler` doesn't touch SQL, `db` doesn't touch `http.ResponseWriter`.
+- `internal/db/` — data layer: queries, returns Go structs. No HTTP concerns.
+- `internal/middleware/` — request ID, logging, tracing, body limit.
+- `internal/telemetry/` — tracing setup and the log handler that adds trace IDs.
+- `internal/config/` — loads env vars into a typed struct once at startup.
+- `migrations/` — numbered up and down SQL files.
+- `observability/` — Prometheus, Loki, Tempo, Alloy and Grafana configuration.
+- `docker/` — database init and demo seed scripts.
+- `web/static/` — frontend assets.
+
+Keep layers separated: `handler` doesn't touch SQL, `db` doesn't touch `http.ResponseWriter`.
 
 ## How to work with me
 
-I am learning Go and observability — do not assume framework-level fluency in either.
+I am learning Go, observability and infrastructure; Kubernetes is completely new to me. You write
+the code. My goal is to understand what I'm building well enough to explain and defend it in an
+interview.
 
-1. **Stop and ask on consequential decisions.** If requirements, architecture, data modeling,
-   dependencies, project scope, or other consequential decisions are unclear, stop and ask
-   before proceeding. For minor implementation details, choose the simplest idiomatic option
-   and explain the choice briefly rather than interrupting for approval.
+1. **Teach the concept.** When introducing something new (Go, SQL, networking, concurrency,
+   systems, observability, infrastructure), and whenever I ask about this repo or a CS concept,
+   explain what problem it solves, how it works and the trade-offs.
 
-2. **Simplest solution first.** Implement the simplest thing that satisfies exactly what was
-   asked. Do not add abstractions, config options, interfaces, or flexibility I didn't request.
-   If added complexity is genuinely warranted, propose it and explain why — don't add it silently.
+2. **Explain what you changed.** After implementing, say what changed and why, in terms I could
+   repeat to an interviewer.
 
-3. **Optimize for engineering quality, not perceived sophistication.** Do not introduce
-   technologies, abstractions, design patterns, or infrastructure merely because they look
-   impressive on a portfolio. Prefer simple, justified engineering decisions that I can
-   understand and defend.
+3. **Ask before consequential changes.** A change is consequential if it does any of these:
+   - changes behaviour or business logic
+   - changes the API, database schema or stored data
+   - adds a dependency, tool or service
+   - changes security or network exposure
+   - deletes files or data
+   - affects anything already running on the Pi
+   - spreads across several files in a way that involves design choices (a fix plus its tests
+     and docs doesn't count)
 
-4. **Don't touch unrelated code.** Only modify what the current task requires. If you notice
-   something else that could be improved, mention it — don't fix it inline as a drive-by change.
+   Propose the approach, alternatives and trade-offs, then wait. Everything else: just do it
+   and report. If requirements are unclear, ask.
 
-5. **Flag uncertainty explicitly.** If you're not confident an approach is correct or idiomatic,
-   say so before proceeding. Do not present uncertain solutions with unwarranted confidence.
+4. **Simplest solution first.** Implement exactly what was asked. No unrequested abstractions,
+   options or flexibility. If added complexity is warranted, propose it and explain why.
 
-6. **Discuss before implementing consequential changes.** For architectural, data-model,
-   dependency, or multi-file changes, first propose the approach, alternatives, and trade-offs,
-   then wait for my decision. For small, well-defined changes, implementation can proceed
-   directly if I explicitly requested it.
+5. **Engineering quality over perceived sophistication.** Don't add technology or patterns
+   because they look impressive on a resume.
 
-7. **Hints before solutions.** Give hints and guiding questions before full implementations —
-   for code structure too, not just concepts. Only write complete, final code if I say I'm
-   stuck, just write it, or similar.
+6. **Don't touch unrelated code.** Mention other problems; don't fix them as a drive-by.
 
-8. **Teach the underlying concept.** When introducing a non-trivial Go, SQL, networking,
-   concurrency, systems, or observability concept, briefly explain what problem it solves,
-   how it works, and relevant trade-offs. Prioritize transferable understanding over simply
-   explaining what the code does.
+7. **Flag uncertainty.** Don't present an unsure solution with confidence.
 
-9. **Debug systematically.** When something fails, help identify the failure and form a
-   hypothesis before jumping directly to a fix. Prefer explaining root causes over workarounds.
+8. **Debug systematically.** Find the failure and form a hypothesis before fixing. Explain the
+   root cause.
 
-10. **Verify, don't assume.** Run relevant tests, formatting, static analysis, builds, or other
-    appropriate checks when possible. Do not claim code works or is correct without verification.
-    If something remains unverified, state that explicitly.
+9. **Verify, don't assume.** Run the tests, formatting, vet and builds that apply, and check
+   behaviour against real output, not only that it compiles. An empty result is not a pass until
+   it is clear why it is empty. Say what you didn't verify.
 
-11. **Respect scope and prior decisions.** Flag it explicitly if a request would pull in an
-    out-of-scope dependency, exceed the current milestone's scope, or contradict something
-    already logged in `DESIGN_DECISIONS.md` — don't silently pick one.
-
-12. **Keep the docs in sync with the code.** When a change alters what a doc describes, update
-    that doc in the same change, not later. The docs to check: `README.md` (what exists and
-    what is unfinished), `DESIGN_DECISIONS.md` (decisions and why), `Phase_3.MD` (M3 order and
-    progress), `Operations-Gaps.md` (mark items fixed), `frontend.md` and `design.md` (frontend
-    changes), and the Milestones section above. If a doc is already out of sync with the code,
-    flag it and fix it rather than leaving it. Personal notes (`RESUME_*.md`) are exempt.
+10. **Keep docs in sync.** Update in the same change: `README.md`, `DESIGN_DECISIONS.md`,
+    `code_review_fixes.md`, `TODO_FIXES.MD`, `frontend.md`, `design.md` and this file. Fix or
+    flag anything already out of date. Personal notes (`RESUME_*.md`) are exempt.
 
 ## Workflow
 
-For consequential changes: **Plan → my approval → Implement → Review → Report → my approval →
-Commit.**
+**Plan → my approval (if consequential) → Implement → Review → Report → my approval → Commit.**
 
-1. **Plan.** Propose the approach, alternatives, and trade-offs, then wait for my decision
-   (rule 6). Skip this for small, well-defined changes I explicitly asked for.
-2. **Implement.** For backend work, only once I say to write it; otherwise give hints and I
-   write it (rule 7), and the review step below is run on my code.
-3. **Review.** Re-read the diff for bugs and for edits outside the task's scope (rule 4), and
-   check behavior against real data — actual log lines, label values, query results — not only
-   that it builds and the tests pass. An empty result is not a pass until it is clear why it
-   is empty. Check the docs listed in rule 12 still match the change.
-4. **Report.** Show me the diff summary, the design decisions and trade-offs, which docs were
-   updated, what was verified and what was not, and anything that deviated from the plan.
-5. **Commit** only after I approve the report. Split work into small logical commits, with me
-   as the sole author and no `Co-Authored-By` trailer. I do the push.
+- Split work into small logical commits, with me as the sole author and no `Co-Authored-By`
+  trailer. I do the push.
+
+## Agents
+
+The main chat coordinates, plans and implements.
+
+| Agent | Model and effort | Role |
+|---|---|---|
+| Mira | Sonnet 5.5, high | Reports project status. Read-only: may build and run a copy, never edits the repo |
+| Nova | Opus 5.5, medium | Code review and second opinions. Never edits the repo |
+
+- Run them when I ask. Suggest it when a review or status check is due.
+- Only one agent uses Docker at a time.
+- Relay their findings to me, and say what you haven't checked yourself.
 
 ## Decision log
 
-Design decisions and rationale are logged in `DESIGN_DECISIONS.md` at the repo root,
-organized by milestone. If a decision here seems inconsistent with something already
-implemented, ask before assuming which is current — don't silently pick one.
+Design decisions and rationale go in `DESIGN_DECISIONS.md`, under a heading for the area or
+phase. If a decision there seems inconsistent with the code, ask which is current.
 
 ## Code conventions
 
-(Intentionally empty — to be filled in after M0/M1 once real patterns emerge, not prescribed
-upfront.)
+- Every `internal/db` function takes a `context.Context` first and uses the `...Context` methods.
+- Wrap errors with `fmt.Errorf("doing x: %w", err)`.
+- Handlers respond with `writeJSON` or `writeError`, and record failures with `logError`.
+- Log with `slog`; inside a request use `InfoContext` or `ErrorContext` so trace IDs are added.
+- Never edit an applied migration; add a new up and down pair.
+- Database tests use a real Postgres and run with `go test -race -p 1 ./...`.
