@@ -50,8 +50,8 @@ seems to need one of these, say so and ask rather than substituting a workaround
 
 ## Raspberry Pi constraints
 
-- 4 GB RAM and a 512 GB SSD, running Ubuntu. Confirm it is 64-bit (`uname -m` should say
-  `aarch64`) before relying on ARM64 images.
+- 4 GB RAM and a 512 GB SSD, running Ubuntu, 64-bit (`aarch64`, so ARM64 images). Docker
+  enforces memory limits there (checked).
 - Accessed over Tailscale on a personal network. Don't commit its addresses.
 - Other services already run there and must keep working: recall-dsa (another Go project),
   Grafana, Prometheus and node exporter.
@@ -79,7 +79,7 @@ before touching frontend code, and update them in the same change as any fronten
 - `cmd/server/` — entrypoint only: wires dependencies and starts the server. No business logic.
 - `internal/handler/` — HTTP layer: parses requests, calls into `db`, writes responses.
 - `internal/db/` — data layer: queries, returns Go structs. No HTTP concerns.
-- `internal/middleware/` — request ID, logging, tracing, body limit.
+- `internal/middleware/` — request ID, logging, tracing, body limit, panic recovery, security headers.
 - `internal/telemetry/` — tracing setup and the log handler that adds trace IDs.
 - `internal/config/` — loads env vars into a typed struct once at startup.
 - `migrations/` — numbered up and down SQL files.
@@ -165,7 +165,9 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
 
 - Every `internal/db` function takes a `context.Context` first and uses the `...Context` methods.
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`.
-- Handlers respond with `writeJSON` or `writeError`, and record failures with `logError`.
+- Handlers respond with `writeJSON` or `writeError`, and record failures with `logError`. They read
+  a JSON body with `decodeJSON`, which requires `Content-Type: application/json`.
+- The database connection string comes from `Config.DSN()`; never build one with `Sprintf`.
 - Log with `slog`; inside a request use `InfoContext` or `ErrorContext` so trace IDs are added.
 - Never edit an applied migration; add a new up and down pair.
 - Database tests use a real Postgres and run with `go test -race -p 1 ./...`.

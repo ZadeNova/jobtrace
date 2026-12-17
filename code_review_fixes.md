@@ -3,8 +3,8 @@
 Plan for the issues from the full review on 2026-12-17 (commit `9c6a357`). Security and
 reliability are tracked here; the other categories are in [TODO_FIXES.MD](TODO_FIXES.MD).
 
-Status: **Agreed** (will do) · **Accepted risk** (not fixing) · **Discuss** (details open) ·
-**Open** (not decided yet)
+Status: **Done** (implemented; committed once checked) · **Agreed** (will do) · **Accepted risk**
+(not fixing) · **Discuss** (details open) · **Open** (not decided yet)
 
 ## Order of work
 
@@ -16,7 +16,7 @@ Status: **Agreed** (will do) · **Accepted risk** (not fixing) · **Discuss** (d
 ## Setup decisions
 
 - Access over Tailscale, on a personal network.
-- Pi: 4 GB RAM, 512 GB SSD. It already runs Grafana, Prometheus, node exporter and
+- Pi: 64-bit (aarch64), 4 GB RAM, 512 GB SSD. It already runs Grafana, Prometheus, node exporter and
   recall-dsa (another Go project).
 - Ports already taken on the Pi: 8080 (recall-dsa, bound to the Tailscale address only), 3000
   (Grafana), 9090 (Prometheus), 9100 (node exporter). JobTrace must not use these.
@@ -53,10 +53,10 @@ Status: **Agreed** (will do) · **Accepted risk** (not fixing) · **Discuss** (d
 | SEC2 | High | No login on the API; access is limited by the network instead | Accepted risk |
 | SEC3 | High | Replace default passwords, set in `.env` (Grafana's also needs passing through in Compose) | Agreed |
 | SEC4 | High | Alloy runs as root with the Docker socket; revisit with Kubernetes | Accepted risk |
-| SEC5 | Medium | Accept only JSON request bodies | Agreed |
-| SEC6 | Medium | Run the app container as non-root | Agreed |
-| SEC7 | Low | Add basic security headers | Agreed |
-| SEC8 | Low | Don't trust incoming trace headers | Agreed |
+| SEC5 | Medium | Accept only JSON request bodies (415 otherwise) | Done |
+| SEC6 | Medium | Run the app container as non-root (user 10001) | Done |
+| SEC7 | Low | Add basic security headers | Done |
+| SEC8 | Low | Don't trust incoming trace headers | Done |
 
 ## Reliability and data safety
 
@@ -64,6 +64,6 @@ Status: **Agreed** (will do) · **Accepted risk** (not fixing) · **Discuss** (d
 |---|---|---|
 | REL1 | Add `restart: unless-stopped` to every service. Check: restart Docker, then reboot the Pi | Agreed |
 | REL2 | Database backups, planned and built last, but in place before real data goes on the Pi. Proposed: nightly `pg_dump` to the SSD, 14 days kept, copied to the PC now and then, restore tested | Agreed (last) |
-| REL3 | Memory limits: app 64 MiB (plus `GOMEMLIMIT`), Postgres 256, Loki 192, Tempo 256, Alloy 128; adjust after a week on the Pi. Do before REL2, together with REL1 so a killed container restarts | Agreed |
-| REL4 | Escape the database connection string, with a test | Agreed |
+| REL3 | Memory limits: app 64 MiB (plus `GOMEMLIMIT`), Postgres 256, Loki 192, Tempo 256, Alloy 128; adjust after a week on the Pi. Do before REL2, together with REL1 so a killed container restarts. Checked on the Pi: Docker enforces limits (cgroup v2; `-m 64m` gave `memory.max` 67108864) | Agreed |
+| REL4 | Escape the database connection string, with a test | Done |
 | REL5 | Stop creating the test database in the deployed Postgres (suggested: skip for now) | Open |

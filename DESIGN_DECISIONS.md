@@ -211,7 +211,7 @@ gRPC in dependencies: it still pulls the gRPC modules.
 
 **Which requests, and in what order:** `otelhttp` starts a span only for paths under `/api/`;
 static files, `/metrics` and the probes would only bury the API traces. `Tracing` sits just
-inside `RequestID` (`RequestID`, `Tracing`, `Logging`, `MaxBodyBytes`, mux). `RequestID` passes on
+inside `RequestID` (`SecurityHeaders`, `RequestID`, `Tracing`, `Logging`, `Recover`, `MaxBodyBytes`, mux). `RequestID` passes on
 a copy of the request and the mux records the matched route on the request it is given, so with
 `Tracing` outside it every span was named just `GET`. Now they read `GET /api/job-applications/{id}`.
 
@@ -308,3 +308,27 @@ datasource change keeps the old settings: after changing a provisioned datasourc
 (Ctrl+Shift+R) before concluding it did not work. And Tempo's search with no start and end only sees
 very recent traces: the same query returned 0 of 19 stored traces until a request was made seconds
 earlier, and all 19 with an explicit window. Give a start and end when searching by hand.
+
+### Hardening after the 2026-12-17 review
+
+- **Go 1.26.12 and `x/net` 0.65.0.** `govulncheck` reported 19 reachable standard-library
+  vulnerabilities on 1.26.6, one of them a crash involving `MaxBytesReader`; it reports none now.
+  `go.mod` states the floor (`go 1.26.12`) and the Dockerfile builds on `golang:1.26.12`.
+- **JSON bodies only (415).** `decodeJSON` refuses any `Content-Type` other than
+  `application/json`. A page on another site can send a `text/plain` POST to this server without
+  the browser asking first (a "simple request"), but it cannot send `application/json` without a
+  preflight, which the server never approves. The frontend already sends the header. This does not
+  stop DNS rebinding; that is not covered.
+- **Trace headers are not trusted.** `otelhttp.WithPublicEndpointFn` makes every request start its
+  own trace, with the sender's `traceparent` kept only as a link. Otherwise a forged header could
+  attach spans to any trace ID.
+- **Security headers:** `nosniff`, `frame-ancestors 'none'` and `Referrer-Policy: no-referrer`. No
+  full Content-Security-Policy, because Plotly comes from a CDN and Alpine evaluates expressions.
+- **Panics:** `Recover` sits inside `Logging`, so a panic becomes a logged ERROR (with stack and
+  request ID) and a counted 500. Before, net/http dropped the connection and nothing was counted.
+- **Cancelled requests** are logged at info, not error. They are still counted as 500 in
+  `http_requests_total`.
+- **Connection string:** `Config.DSN()` builds a `postgres://` URL with `net/url`. The old
+  `key=value` string broke on a password with a space or quote (checked against a real Postgres).
+- **Non-root container:** `USER 10001:10001`. The app only reads `/migrations` and `/web` and
+  writes nothing, so it also runs under any other user ID.

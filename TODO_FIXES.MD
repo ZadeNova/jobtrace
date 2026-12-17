@@ -1,6 +1,7 @@
 # TODO fixes
 
 Findings from the full review on 2026-12-17 (commit `9c6a357`) that haven't been discussed yet.
+Items marked **Done** are implemented.
 Security and reliability are in [code_review_fixes.md](code_review_fixes.md). "Before deploy"
 marks the items suggested as blockers for the Pi.
 
@@ -8,19 +9,19 @@ marks the items suggested as blockers for the Pi.
 
 | ID | Severity | Item | Why it matters | Before deploy |
 |---|---|---|---|---|
-| DEP1 | High | Upgrade Go and `x/net` | Known vulnerabilities the code can reach, including a server crash | Yes |
+| DEP1 | High | **Done.** Upgrade Go (1.26.12) and `x/net` (0.65.0) | Known vulnerabilities the code can reach, including a server crash | Yes |
 | DEP2 | Medium | Pin Docker images | The same files can build something different later | Yes |
 | DEP3 | Medium | Pin the Go toolchain and CI actions; update the actions | Builds aren't reproducible; a tag can be repointed | |
 | DEP4 | Low | Update modules and libraries | Easier in small steps. Plotly is a major jump, so re-test the Sankey | |
-| DEP5 | Low | Dockerfile tidy-up (`-trimpath`, base image, filename) | Smaller, cleaner image | |
+| DEP5 | Low | **Done.** Dockerfile tidy-up (`-trimpath`, base image tags, `Dockerfile` filename) | Smaller, cleaner image | |
 
 ## Observability
 
 | ID | Severity | Item | Why it matters | Before deploy |
 |---|---|---|---|---|
-| OBS1 | Medium | Recover and record panics | The worst failures don't reach the error panel or metrics | |
+| OBS1 | Medium | **Done.** Recover and record panics | The worst failures don't reach the error panel or metrics | |
 | OBS2 | Medium | Exclude Prometheus scrapes from dashboard panels | Error rate and latency are misleading | |
-| OBS3 | Medium | Don't log cancelled requests as errors | False errors hide real ones | |
+| OBS3 | Medium | **Done** (log level only; the response is still counted as a 500). Don't log cancelled requests as errors | False errors hide real ones | |
 | OBS4 | Low | Collect only JobTrace's container logs | On the Pi it would also collect recall-dsa's and the monitoring logs | Yes |
 | OBS5 | Medium | "Rate (per-route)" panel has a saved override hiding every real route | The panel shows none of the real traffic | |
 
@@ -57,8 +58,8 @@ marks the items suggested as blockers for the Pi.
 | QA2 | Low | Fragile test setup (shared database, hardcoded host) | Flaky or machine-dependent results |
 | QA3 | Low | CI has no vulnerability scan, static analysis or image build | DEP1 went unnoticed |
 | QA4 | Low | Static analysis warnings and repeated code | Harder to maintain |
-| QA5 | Low | Add `.gitattributes` with LF line endings | Windows, WSL and Linux disagree about the files |
-| QA6 | Low | Ignore `RESUME_BULLETS.md` | `git add .` would publish personal notes |
+| QA5 | Low | **Done.** Add `.gitattributes` with LF line endings | Windows, WSL and Linux disagree about the files |
+| QA6 | Low | **Done.** Ignore `RESUME_BULLETS.md` | `git add .` would publish personal notes |
 | DOC1 | Low | README says there is no concurrency | It's false |
 | DOC2 | Low | Outdated notes (Plotly version, Sankey loops, out-of-scope list in `CLAUDE.md`) | Docs should match the code |
 | DOC3 | Low | `CLAUDE.md` implies OpenTelemetry feeds Prometheus | It only does traces; matters for resume wording |
