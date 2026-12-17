@@ -143,8 +143,9 @@ func main() {
 	// Tracing sits just inside RequestID, not outside it: RequestID passes on a copy of the
 	// request, and the mux records the matched route on the request it is given. With a copy
 	// in between, otelhttp never sees the route and every span is named just "GET".
-	// SecurityHeaders is outermost so every response carries its headers.
-	handlerChain := middleware.SecurityHeaders(middleware.RequestID(middleware.Tracing(middleware.Logging(middleware.MaxBodyBytes(maxBodyBytes)(mux)))))
+	// SecurityHeaders is outermost so every response carries its headers. Recover is inside
+	// Logging so a panic is logged and counted as the 500 it turns into.
+	handlerChain := middleware.SecurityHeaders(middleware.RequestID(middleware.Tracing(middleware.Logging(middleware.Recover(middleware.MaxBodyBytes(maxBodyBytes)(mux))))))
 
 	srv := &http.Server{
 		Addr:              ":8080",
