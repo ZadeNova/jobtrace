@@ -362,3 +362,32 @@ earlier, and all 19 with an explicit window. Give a start and end when searching
   Prometheus's own scrape is not counted as traffic (the latency percentile panel already did).
   The "Rate (per-route)" panel had a saved "show only this series" override, left over from a
   click on the legend, that hid every route but `/metrics`; it is removed.
+
+### Passwords: typed into `.env`, no defaults
+
+`.env.example` shipped `POSTGRES_PASSWORD=changeme` and the README said to copy it, so following the
+README gave a database with a known password; Grafana had no password set and was `admin` / `admin`.
+Now both passwords are empty in `.env.example` and the user types their own. Compose reads them as
+`${VAR:?message}`, so `docker compose` stops with a message naming the variable when one is empty
+(it checks the whole file, so even `docker compose up -d postgres` needs both). The app and the tests
+also refuse an empty `POSTGRES_PASSWORD` (`config.Load`).
+
+**Quoting.** Compose reads a `$` or `#` in an unquoted `.env` value as a variable or a comment, so
+a password with one must be in single quotes, which Compose and godotenv (the app and the tests)
+both take literally. The one character that cannot be used is a single quote. Checked with
+`p@ss $w:rd #1 "x" &=%`: the containers received it exactly, the app connected, Grafana accepted
+it and rejected `admin` / `admin`, and the Go tests passed with it.
+
+**First start only.** Postgres sets its password when it creates the data volume and Grafana stores
+its admin password in its database, so changing `.env` later does nothing alone. The README gives the
+`ALTER USER` and `grafana cli admin reset-admin-password` commands; both were checked.
+
+**A trap while testing.** The Postgres image trusts connections from 127.0.0.1 without a password,
+so a test run from inside Postgres's own network namespace passes with any password. Password checks
+have to come from another container or the host's published port.
+
+**Still open:** on the Pi, where the existing Grafana is reused, `GRAFANA_ADMIN_PASSWORD` would still
+be demanded by the Compose file, because Compose checks every variable in the file whatever services
+are started. That is for the Pi deployment design (SEC1 and the Pi override) to settle. Secrets in
+`.env` can be read by anyone who can run `docker inspect` on the host; Kubernetes Secrets are the
+better home once we get there.

@@ -51,7 +51,7 @@ Status: **Done** (implemented; committed once checked) Â· **Agreed** (will do) Â
 |---|---|---|---|
 | SEC1 | High | Publish ports only on the addresses listed under Setup decisions | Agreed |
 | SEC2 | High | No login on the API; access is limited by the network instead | Accepted risk |
-| SEC3 | High | Replace default passwords, set in `.env` (Grafana's also needs passing through in Compose) | Agreed |
+| SEC3 | High | Replace default passwords: you type them into `.env`, there is no default, and Compose refuses to start without them (Grafana's is passed through in Compose) | Done |
 | SEC4 | High | Alloy runs as root with the Docker socket; revisit with Kubernetes | Accepted risk |
 | SEC5 | Medium | Accept only JSON request bodies (415 otherwise) | Done |
 | SEC6 | Medium | Run the app container as non-root (user 10001) | Done |

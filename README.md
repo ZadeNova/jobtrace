@@ -42,12 +42,36 @@ You need Docker.
 
 ```
 cp .env.example .env
+```
+
+Open `.env` and type a password for `POSTGRES_PASSWORD` (the database) and for
+`GRAFANA_ADMIN_PASSWORD` (the Grafana login, user `admin`). There are no default passwords:
+`docker compose` refuses to start while either is empty. A password containing `$` or `#`
+must be in single quotes, for example `POSTGRES_PASSWORD='my$pass#1'`, and cannot contain a
+single quote itself. `.env` is not committed.
+
+```
 docker compose up -d --build
 ```
 
 Then open http://localhost:8080. Grafana is on port 3000 and Prometheus on 9090.
 `docker/seed-dev.sql` has example data for a separate demo database, and the comment at
 the top says how to use it.
+
+### Changing a password later
+
+Postgres reads its password only when it first creates its data volume, and Grafana only the
+first time it starts, so editing `.env` afterwards changes nothing by itself. Change it inside
+the service first, then update `.env` and recreate the containers:
+
+```
+docker compose exec postgres psql -U jobtrace -d jobtrace -c "ALTER USER jobtrace PASSWORD 'new-password'"
+docker compose exec grafana grafana cli admin reset-admin-password 'new-password'
+# edit .env, then:
+docker compose up -d
+```
+
+(A single quote in the Postgres password has to be doubled inside the SQL string.)
 
 ## Tests
 

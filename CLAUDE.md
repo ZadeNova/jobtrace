@@ -168,6 +168,8 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
 - Handlers respond with `writeJSON` or `writeError`, and record failures with `logError`. They read
   a JSON body with `decodeJSON`, which requires `Content-Type: application/json`.
 - The database connection string comes from `Config.DSN()`; never build one with `Sprintf`.
+- Secrets live only in the gitignored `.env`. Compose reads required ones as `${VAR:?message}`, so a
+  missing value stops it instead of falling back to a default.
 - Docker images (Compose and Dockerfile) are pinned to a version and a digest; never use `latest`.
   To update one, change both the tag and the digest.
 - Log with `slog`; inside a request use `InfoContext` or `ErrorContext` so trace IDs are added.
