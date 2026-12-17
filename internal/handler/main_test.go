@@ -3,7 +3,10 @@ package handler
 import (
 	"database/sql"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/joho/godotenv"
@@ -41,4 +44,11 @@ func TestMain(m *testing.M) {
 
 	testDB.Close()
 	os.Exit(code)
+}
+
+// jsonRequest builds a request carrying a JSON body with the Content-Type the handlers require.
+func jsonRequest(method, target, body string) *http.Request {
+	req := httptest.NewRequest(method, target, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	return req
 }

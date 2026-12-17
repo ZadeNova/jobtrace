@@ -14,7 +14,7 @@ import (
 func TestCreateJobApplicationHandler(t *testing.T) {
 	handler := CreateJobApplicationHandler(testDB)
 
-	req := httptest.NewRequest("POST", "/job-applications", strings.NewReader(`{"company":"Acme","role_title":"SRE"}`))
+	req := jsonRequest("POST", "/job-applications", `{"company":"Acme","role_title":"SRE"}`)
 	rec := httptest.NewRecorder()
 	handler(rec, req)
 
@@ -38,7 +38,7 @@ func TestCreateJobApplicationHandler(t *testing.T) {
 func TestCreateJobApplicationHandler_MissingCompany(t *testing.T) {
 	handler := CreateJobApplicationHandler(testDB)
 
-	req := httptest.NewRequest("POST", "/job-applications", strings.NewReader(`{"role_title":"SRE"}`))
+	req := jsonRequest("POST", "/job-applications", `{"role_title":"SRE"}`)
 	rec := httptest.NewRecorder()
 	handler(rec, req)
 
@@ -98,7 +98,7 @@ func TestCreateJobApplicationHandler_BodyTooLarge(t *testing.T) {
 	handler := middleware.MaxBodyBytes(32)(CreateJobApplicationHandler(testDB))
 
 	body := `{"company":"Acme","role_title":"SRE","notes":"` + strings.Repeat("x", 100) + `"}`
-	req := httptest.NewRequest("POST", "/api/job-applications", strings.NewReader(body))
+	req := jsonRequest("POST", "/api/job-applications", body)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 
@@ -110,7 +110,7 @@ func TestCreateJobApplicationHandler_BodyTooLarge(t *testing.T) {
 func TestCreateJobApplicationHandler_MalformedBody(t *testing.T) {
 	handler := CreateJobApplicationHandler(testDB)
 
-	req := httptest.NewRequest("POST", "/api/job-applications", strings.NewReader(`{not json`))
+	req := jsonRequest("POST", "/api/job-applications", `{not json`)
 	rec := httptest.NewRecorder()
 	handler(rec, req)
 

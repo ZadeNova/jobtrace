@@ -2,7 +2,6 @@ package handler
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -36,8 +35,7 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		var req createApplicationEventRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeInvalidBody(w, err)
+		if !decodeJSON(w, r, &req) {
 			return
 		}
 

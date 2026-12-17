@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 
@@ -25,7 +24,7 @@ func TestCreateApplicationEventHandler_InvalidStatus(t *testing.T) {
 	handler := CreateApplicationEventHandler(testDB)
 	idStr := strconv.FormatInt(app.ID, 10)
 
-	req := httptest.NewRequest("POST", "/job-applications/"+idStr+"/events", strings.NewReader(`{"status":"banana"}`))
+	req := jsonRequest("POST", "/job-applications/"+idStr+"/events", `{"status":"banana"}`)
 	req.SetPathValue("id", idStr)
 	rec := httptest.NewRecorder()
 	handler(rec, req)
@@ -38,7 +37,7 @@ func TestCreateApplicationEventHandler_InvalidStatus(t *testing.T) {
 func TestCreateApplicationEventHandler_NotFound(t *testing.T) {
 	handler := CreateApplicationEventHandler(testDB)
 
-	req := httptest.NewRequest("POST", "/job-applications/-1/events", strings.NewReader(`{"status":"applied"}`))
+	req := jsonRequest("POST", "/job-applications/-1/events", `{"status":"applied"}`)
 	req.SetPathValue("id", "-1")
 	rec := httptest.NewRecorder()
 	handler(rec, req)
@@ -78,7 +77,7 @@ func TestCreateApplicationEventHandler_RoundConflict(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			req := httptest.NewRequest("POST", fmt.Sprintf("/job-applications/%s/events", idStr), strings.NewReader(`{"status":"interviewing"}`))
+			req := jsonRequest("POST", fmt.Sprintf("/job-applications/%s/events", idStr), `{"status":"interviewing"}`)
 			req.SetPathValue("id", idStr)
 			rec := httptest.NewRecorder()
 			handler(rec, req)

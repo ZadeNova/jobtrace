@@ -2,7 +2,6 @@ package handler
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -31,8 +30,7 @@ func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
 		var req createJobApplicationRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeInvalidBody(w, err)
+		if !decodeJSON(w, r, &req) {
 			return
 		}
 
@@ -195,8 +193,7 @@ func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		var req updateJobApplicationRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeInvalidBody(w, err)
+		if !decodeJSON(w, r, &req) {
 			return
 		}
 

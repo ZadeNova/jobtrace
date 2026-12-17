@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"mime"
 	"net/http"
 
 	"github.com/ZadeNova/jobtrace/internal/middleware"
@@ -40,4 +41,21 @@ func writeInvalidBody(w http.ResponseWriter, err error) {
 		return
 	}
 	writeError(w, http.StatusBadRequest, "invalid request body")
+}
+
+// decodeJSON reads the request body into dst and reports whether it succeeded; if not, it has
+// already written the error response. It insists on Content-Type: application/json, which a
+// web page on another site cannot send without a CORS preflight that this server refuses. Any
+// other type (text/plain, a form post) is a request the browser would send without asking.
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+		return false
+	}
+	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
+		writeInvalidBody(w, err)
+		return false
+	}
+	return true
 }
