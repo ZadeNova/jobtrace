@@ -1,0 +1,3 @@
+# Store and check out every text file with LF endings, whatever the OS or git autocrlf setting.
+# Without this, Windows, WSL and Linux checkouts disagree about which files have changed.
+* text=auto eol=lf
