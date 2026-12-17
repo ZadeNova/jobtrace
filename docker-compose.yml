@@ -10,13 +10,17 @@ x-logging: &default-logging
 # Third-party images are pinned to a version and a digest, so a rebuild or a pull on another
 # machine gives the same software. The digest is what Docker pulls; the tag is for people. To
 # update one, take the new tag's digest from `docker buildx imagetools inspect <image>:<tag>`
-# and change both.
+# and change both. mem_limit is a hard cap: a container that goes over it is killed and, because
+# of the restart policy, started again. Prometheus and Grafana have no cap here because on the
+# Pi the existing ones are reused instead.
 
 services:
   app:
     build: .
     container_name: jobtrace-app
     logging: *default-logging
+    restart: unless-stopped
+    mem_limit: 64m
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -25,6 +29,9 @@ services:
       POSTGRES_HOST: postgres
       # Where spans go (OTLP over HTTP). Without it the SDK defaults to https://localhost:4318.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+      # Go's garbage collector works harder as the heap nears this, which keeps the process under
+      # mem_limit instead of being killed at it. It is a target, not a hard limit.
+      GOMEMLIMIT: 48MiB
     ports:
       - "8080:8080"
     # No depends_on for tempo: tracing must never keep the app from starting.
@@ -36,6 +43,7 @@ services:
     image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     container_name: jobtrace-prometheus
     logging: *default-logging
+    restart: unless-stopped
     volumes:
       - "./observability/prometheus.yml:/etc/prometheus/prometheus.yml:z"
       - "jobtrace_prometheus_data:/prometheus"
@@ -47,6 +55,7 @@ services:
     image: grafana/grafana:13.2.8@sha256:21cd774902828eb975f41b9364031b109bddd60f497f7372162eb7727aaccbc4
     container_name: jobtrace-grafana
     logging: *default-logging
+    restart: unless-stopped
     ports:
       - "3000:3000"
     volumes:
@@ -62,6 +71,8 @@ services:
     image: grafana/loki:3.7.7@sha256:d70e4659623f3e109af669cae76fe2a5dd5be54e2298fe8aed380d982fbc2500
     container_name: jobtrace-loki
     logging: *default-logging
+    restart: unless-stopped
+    mem_limit: 192m
     ports:
       - "3100:3100"
     volumes:
@@ -73,6 +84,8 @@ services:
     image: grafana/tempo:3.0.4@sha256:dbd8ef9b596aa0efb6c2f9cefc94efa3a2d92d3b4242c250e6f9d98354dec4a4
     container_name: jobtrace-tempo
     logging: *default-logging
+    restart: unless-stopped
+    mem_limit: 256m
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     volumes:
       - "./observability/tempo.yaml:/etc/tempo/tempo.yaml:z"
@@ -86,6 +99,8 @@ services:
     image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     container_name: jobtrace-alloy
     logging: *default-logging
+    restart: unless-stopped
+    mem_limit: 128m
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock:ro,z"
       - "./observability/alloy-config.alloy:/etc/alloy/alloy-config.alloy:z"
@@ -100,6 +115,8 @@ services:
     image: postgres:16.16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
     container_name: jobtrace-postgres
     logging: *default-logging
+    restart: unless-stopped
+    mem_limit: 256m
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
