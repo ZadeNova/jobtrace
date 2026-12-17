@@ -21,7 +21,14 @@ func Tracing(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 
-	return otelhttp.NewHandler(withRequestID, "http.server", otelhttp.WithFilter(func(r *http.Request) bool {
-		return strings.HasPrefix(r.URL.Path, "/api/")
-	}))
+	return otelhttp.NewHandler(withRequestID, "http.server",
+		otelhttp.WithFilter(func(r *http.Request) bool {
+			return strings.HasPrefix(r.URL.Path, "/api/")
+		}),
+		// Anyone who can reach the port can send a traceparent header. Without this option
+		// the span would join the sender's trace, so a forged header could attach our spans
+		// to any trace ID, or force the sampling decision. As a public endpoint every request
+		// starts a trace of its own, and the sender's trace is only kept as a link.
+		otelhttp.WithPublicEndpointFn(func(*http.Request) bool { return true }),
+	)
 }

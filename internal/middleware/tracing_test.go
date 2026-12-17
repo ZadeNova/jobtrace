@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace/noop"
@@ -66,5 +67,41 @@ func TestTracingSkipsAnEmptyRequestID(t *testing.T) {
 		if a.Key == "request_id" {
 			t.Errorf("span has request_id=%q, want the attribute left off", a.Value.AsString())
 		}
+	}
+}
+
+func TestTracingDoesNotJoinAnIncomingTrace(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	// The real server uses the W3C propagator, which is what reads the traceparent header.
+	previous := otel.GetTextMapPropagator()
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+	t.Cleanup(func() {
+		otel.SetTracerProvider(noop.NewTracerProvider())
+		otel.SetTextMapPropagator(previous)
+	})
+
+	const incomingTrace = "0af7651916cd43dd8448eb211c80319c"
+	req := httptest.NewRequest("GET", "/api/x", nil)
+	req.Header.Set("traceparent", "00-"+incomingTrace+"-b7ad6b7169203331-01")
+
+	Tracing(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})).ServeHTTP(httptest.NewRecorder(), req)
+
+	spans := recorder.Ended()
+	if len(spans) != 1 {
+		t.Fatalf("expected 1 span, got %d", len(spans))
+	}
+	span := spans[0]
+
+	if got := span.SpanContext().TraceID().String(); got == incomingTrace {
+		t.Error("span joined the trace named in the request's traceparent header")
+	}
+	if span.Parent().IsValid() {
+		t.Errorf("span has parent %v, want none: a request's traceparent must not become the parent", span.Parent())
+	}
+	// The sender's trace is still recorded, as a link, so it can be looked up.
+	links := span.Links()
+	if len(links) != 1 || links[0].SpanContext.TraceID().String() != incomingTrace {
+		t.Errorf("links = %v, want one link to trace %s", links, incomingTrace)
 	}
 }
