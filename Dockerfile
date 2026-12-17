@@ -21,12 +21,15 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /server ./cmd/server
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 WORKDIR /
 COPY --from=builder /server /server
-COPY migrations /migrations
-COPY web /web
+# --chmod fixes the permissions in the image whatever they were in the checkout: a checkout made
+# with a strict umask (027, 077) would otherwise give files nobody but root can read, and the
+# non-root user below could not read the migrations.
+COPY --chmod=0755 migrations /migrations
+COPY --chmod=0755 web /web
 EXPOSE 8080
 # Run as an unprivileged user, so a bug in the app does not hand an attacker root in the
 # container. The ID is a number with no matching account on purpose: the app only reads
-# /migrations and /web (world-readable) and writes nothing to disk, so it needs no home
-# directory, and any other user ID would work as well.
+# /migrations and /web (readable by everyone, see above) and writes nothing to disk, so it needs
+# no home directory, and any other user ID would work as well.
 USER 10001:10001
 ENTRYPOINT ["/server"]
