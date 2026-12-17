@@ -85,6 +85,10 @@ docker compose up -d postgres
 go test -race -p 1 ./...
 ```
 
+The test database (`jobtrace_test`) is created the first time Postgres makes its data volume. If you
+already had a volume from before that, create it once with
+`docker compose exec postgres psql -U jobtrace -c "CREATE DATABASE jobtrace_test"`.
+
 `-p 1` runs one package at a time. They share a database and some tests compare row
 counts, so running them together makes them flaky.
 

@@ -76,4 +76,4 @@ Status: **Done** (implemented; committed once checked) Â· **Agreed** (will do) Â
 | REL2 | Database backups, planned and built last, but in place before real data goes on the Pi. Proposed: nightly `pg_dump` to the SSD, 14 days kept, copied to the PC now and then, restore tested | Agreed (last) |
 | REL3 | Memory limits: app 64 MiB (plus `GOMEMLIMIT`), Postgres 256, Loki 192, Tempo 256, Alloy 128; adjust after a week on the Pi. Checked on the Pi: Docker enforces limits (cgroup v2; `-m 64m` gave `memory.max` 67108864). Under a light test load on a PC the containers used 11 MiB (app), 43 (Postgres), 77 (Loki), 94 (Tempo) and 74 (Alloy) of their limits, and none was killed | Done |
 | REL4 | Escape the database connection string, with a test | Done |
-| REL5 | Stop creating the test database in the deployed Postgres (suggested: skip for now) | Open |
+| REL5 | The deployed Postgres also gets an empty `jobtrace_test` database from `docker/init-test-db.sql`. Left as it is: it is empty, only reachable on localhost, and tests run against it instead of the real data. Revisit if the Pi gets its own Compose file | Accepted risk |
