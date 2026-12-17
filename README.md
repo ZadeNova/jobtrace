@@ -61,6 +61,25 @@ set it to the Pi's Tailscale address; every other port stays on `127.0.0.1`.
 `docker/seed-dev.sql` has example data for a separate demo database, and the comment at
 the top says how to use it.
 
+### Alloy's debug UI
+
+Alloy is the agent that reads the containers' logs and sends them to Loki. Its UI shows the
+pipeline as a graph: the containers it found, whether each stage is healthy, and whether pushing
+to Loki is failing. Open it when logs stop appearing in Grafana; `docker logs jobtrace-alloy` is
+the quick alternative.
+
+It is published on `127.0.0.1:12345` only, so it is not reachable from other machines, Tailscale
+included. On the machine running the stack, open http://localhost:12345. On the Raspberry Pi, open
+a tunnel from your PC and then browse to the same address on the PC:
+
+```
+ssh -L 12345:localhost:12345 <pi-user>@<pi-hostname-or-tailscale-address>
+```
+
+Then open http://localhost:12345 and use "Graph" to see the components. Close the tunnel with
+Ctrl+C. If port 12345 is busy on your PC, use another local port, for example
+`-L 22345:localhost:12345`, and open that one.
+
 ### Changing a password later
 
 Postgres reads its password only when it first creates its data volume, and Grafana only the

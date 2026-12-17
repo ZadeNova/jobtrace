@@ -24,7 +24,9 @@ Status: **Done** (implemented; committed once checked) Â· **Agreed** (will do) Â
   from this repo on a PC, and the scrape job, data sources and dashboard stay as files in the repo.
 - SEC1 addresses: app on port 8081 at the Tailscale address (`APP_BIND_ADDRESS` in `.env`,
   localhost by default); Postgres, Loki, Tempo, Prometheus, Grafana and Alloy's debug UI (12345) on
-  localhost; Alloy's other ports and Tempo's 4318 not published.
+  localhost; Alloy's other ports and Tempo's 4318 not published. Alloy's debug UI stays local on
+  purpose (unauthenticated, and Alloy runs as root with the Docker socket); on the Pi it is reached
+  through an SSH tunnel, described in the README.
 - On the Pi, Prometheus (host network) scrapes the app at `<tailscale-address>:8081`: add that job to
   the Pi's own `prometheus.yml` (never to this repo), after backing the file up.
 
