@@ -62,8 +62,8 @@ Status: **Done** (implemented; committed once checked) Â· **Agreed** (will do) Â
 
 | ID | Item | Status |
 |---|---|---|
-| REL1 | Add `restart: unless-stopped` to every service. Check: restart Docker, then reboot the Pi | Agreed |
+| REL1 | Add `restart: unless-stopped` to every service. Checked on a PC: Docker engine restart and a crashed process both bring services back. Still to check: a Pi reboot | Done |
 | REL2 | Database backups, planned and built last, but in place before real data goes on the Pi. Proposed: nightly `pg_dump` to the SSD, 14 days kept, copied to the PC now and then, restore tested | Agreed (last) |
-| REL3 | Memory limits: app 64 MiB (plus `GOMEMLIMIT`), Postgres 256, Loki 192, Tempo 256, Alloy 128; adjust after a week on the Pi. Do before REL2, together with REL1 so a killed container restarts. Checked on the Pi: Docker enforces limits (cgroup v2; `-m 64m` gave `memory.max` 67108864) | Agreed |
+| REL3 | Memory limits: app 64 MiB (plus `GOMEMLIMIT`), Postgres 256, Loki 192, Tempo 256, Alloy 128; adjust after a week on the Pi. Checked on the Pi: Docker enforces limits (cgroup v2; `-m 64m` gave `memory.max` 67108864). Under a light test load on a PC the containers used 11 MiB (app), 43 (Postgres), 77 (Loki), 94 (Tempo) and 74 (Alloy) of their limits, and none was killed | Done |
 | REL4 | Escape the database connection string, with a test | Done |
 | REL5 | Stop creating the test database in the deployed Postgres (suggested: skip for now) | Open |

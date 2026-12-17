@@ -10,7 +10,7 @@ marks the items suggested as blockers for the Pi.
 | ID | Severity | Item | Why it matters | Before deploy |
 |---|---|---|---|---|
 | DEP1 | High | **Done.** Upgrade Go (1.26.12) and `x/net` (0.65.0) | Known vulnerabilities the code can reach, including a server crash | Yes |
-| DEP2 | Medium | Pin Docker images | The same files can build something different later | Yes |
+| DEP2 | Medium | **Done.** Pin Docker images | The same files can build something different later | Yes |
 | DEP3 | Medium | Pin the Go toolchain and CI actions; update the actions | Builds aren't reproducible; a tag can be repointed | |
 | DEP4 | Low | Update modules and libraries | Easier in small steps. Plotly is a major jump, so re-test the Sankey | |
 | DEP5 | Low | **Done.** Dockerfile tidy-up (`-trimpath`, base image tags, `Dockerfile` filename) | Smaller, cleaner image | |
@@ -20,10 +20,10 @@ marks the items suggested as blockers for the Pi.
 | ID | Severity | Item | Why it matters | Before deploy |
 |---|---|---|---|---|
 | OBS1 | Medium | **Done.** Recover and record panics | The worst failures don't reach the error panel or metrics | |
-| OBS2 | Medium | Exclude Prometheus scrapes from dashboard panels | Error rate and latency are misleading | |
+| OBS2 | Medium | **Done.** Exclude Prometheus scrapes from dashboard panels | Error rate and latency are misleading | |
 | OBS3 | Medium | **Done** (log level only; the response is still counted as a 500). Don't log cancelled requests as errors | False errors hide real ones | |
-| OBS4 | Low | Collect only JobTrace's container logs | On the Pi it would also collect recall-dsa's and the monitoring logs | Yes |
-| OBS5 | Medium | "Rate (per-route)" panel has a saved override hiding every real route | The panel shows none of the real traffic | |
+| OBS4 | Low | **Done.** Collect only JobTrace's container logs | On the Pi it would also collect recall-dsa's and the monitoring logs | Yes |
+| OBS5 | Medium | **Done.** "Rate (per-route)" panel has a saved override hiding every real route | The panel shows none of the real traffic | |
 
 ## Backend logic
 

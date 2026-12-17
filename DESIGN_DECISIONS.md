@@ -332,3 +332,33 @@ earlier, and all 19 with an explicit window. Give a start and end when searching
   `key=value` string broke on a password with a space or quote (checked against a real Postgres).
 - **Non-root container:** `USER 10001:10001`. The app only reads `/migrations` and `/web` and
   writes nothing, so it also runs under any other user ID.
+
+### Pinned images, restart policy, memory limits, log filter and dashboard
+
+- **Images pinned by version and digest** (`tag@sha256:...`), in both the Compose file and the
+  Dockerfile. A tag can be repointed at a new build, so `latest` (or `postgres:16`) can change
+  under an unchanged file; a digest cannot. The tag stays for readability, and Docker pulls by
+  digest. All eight images were checked to have amd64 and arm64 builds. Chosen versions:
+  Prometheus v3.17.0, Grafana 13.2.8 (same minor as the Pi's 13.2.1, which the dashboard was
+  saved with), Alloy v1.23.0, Postgres 16.16; Loki 3.7.7 and Tempo 3.0.4 stay at the versions
+  their configs were checked against. The price is that nothing updates itself: a bump is a
+  deliberate change to the tag and the digest.
+- **`restart: unless-stopped` on every service.** Without it, a reboot, a Docker restart or a
+  crash leaves the stack down until someone runs `docker compose up`. `unless-stopped` restarts
+  on any exit except one you asked for. Checked: after a Docker engine restart the containers came
+  back, and a container whose process exited on its own was restarted. `docker kill` counts as a
+  manual stop, so a container killed that way stays down; that is Docker's behaviour, not a gap.
+- **Memory limits** (`mem_limit`): app 64 MiB with `GOMEMLIMIT=48MiB`, Postgres 256, Loki 192,
+  Tempo 256, Alloy 128. They keep a leak in one container from starving the Pi's other services;
+  the restart policy brings a killed container back. Prometheus and Grafana have none because the
+  Pi's existing ones are reused. The limits are first guesses, to be adjusted after a week on the Pi.
+  Without `memswap_limit`, a container may also use swap up to the same amount again if the host
+  has any; check `swapon --show` on the Pi.
+- **Alloy collects only `jobtrace-*` containers** (a `keep` rule on the container name, which the
+  Compose file sets explicitly). Alloy sees every container on the Docker host, so on the Pi it
+  would also have shipped recall-dsa's and the monitoring stack's logs. Checked with a decoy
+  container: absent with the rule, present without it.
+- **Dashboard:** the rate, error-rate, p95 and overall-rate panels exclude `GET /metrics`, so
+  Prometheus's own scrape is not counted as traffic (the latency percentile panel already did).
+  The "Rate (per-route)" panel had a saved "show only this series" override, left over from a
+  click on the legend, that hid every route but `/metrics`; it is removed.
