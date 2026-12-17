@@ -221,6 +221,7 @@
               },
               "fieldConfig": {
                 "defaults": {
+                  "noValue": "no traffic",
                   "thresholds": {
                     "mode": "absolute",
                     "steps": [
