@@ -11,7 +11,7 @@ marks the items suggested as blockers for the Pi.
 |---|---|---|---|---|
 | DEP1 | High | **Done.** Upgrade Go (1.26.12) and `x/net` (0.65.0) | Known vulnerabilities the code can reach, including a server crash | Yes |
 | DEP2 | Medium | **Done.** Pin Docker images | The same files can build something different later | Yes |
-| DEP3 | Medium | Pin the Go toolchain and CI actions; update the actions | Builds aren't reproducible; a tag can be repointed | |
+| DEP3 | Medium | Pin the Go toolchain, the CI actions and CI's Postgres service image (`postgres:16`); update the actions | Builds aren't reproducible; a tag can be repointed | |
 | DEP4 | Low | Update modules and libraries | Easier in small steps. Plotly is a major jump, so re-test the Sankey | |
 | DEP5 | Low | **Done.** Dockerfile tidy-up (`-trimpath`, base image tags, `Dockerfile` filename) | Smaller, cleaner image | |
 

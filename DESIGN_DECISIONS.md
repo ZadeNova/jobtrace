@@ -326,12 +326,18 @@ earlier, and all 19 with an explicit window. Give a start and end when searching
   full Content-Security-Policy, because Plotly comes from a CDN and Alpine evaluates expressions.
 - **Panics:** `Recover` sits inside `Logging`, so a panic becomes a logged ERROR (with stack and
   request ID) and a counted 500. Before, net/http dropped the connection and nothing was counted.
+  If the handler had already started its response, no 500 can replace it (writing one appended an
+  error object to a half-sent body under a 200 and counted it as a 200), so `Recover` logs and counts
+  the panic and re-raises `http.ErrAbortHandler`, which cuts the connection: the client sees a failed
+  response, usually none at all for a small body. Found in the second review.
 - **Cancelled requests** are logged at info, not error. They are still counted as 500 in
   `http_requests_total`.
 - **Connection string:** `Config.DSN()` builds a `postgres://` URL with `net/url`. The old
   `key=value` string broke on a password with a space or quote (checked against a real Postgres).
 - **Non-root container:** `USER 10001:10001`. The app only reads `/migrations` and `/web` and
-  writes nothing, so it also runs under any other user ID.
+  writes nothing, so it also runs under any other user ID. `COPY --chmod=0755` fixes the permissions
+  in the image: from a checkout made with a strict umask the files were root-only, and the non-root
+  user could not read `/web` (checked with a build context whose files were readable by the owner only).
 
 ### Pinned images, restart policy, memory limits, log filter and dashboard
 
@@ -353,7 +359,9 @@ earlier, and all 19 with an explicit window. Give a start and end when searching
   the restart policy brings a killed container back. Prometheus and Grafana have none because the
   Pi's existing ones are reused. The limits are first guesses, to be adjusted after a week on the Pi.
   Without `memswap_limit`, a container may also use swap up to the same amount again if the host
-  has any; check `swapon --show` on the Pi.
+  has any; check `swapon --show` on the Pi. Only the app has `GOMEMLIMIT`; Loki, Tempo and Alloy are Go
+  programs too and Go does not read the container's limit, so they could be killed at their cap
+  instead of collecting garbage harder. Values (about 75-80% of each cap) wait for real Pi data.
 - **Alloy collects only `jobtrace-*` containers** (a `keep` rule on the container name, which the
   Compose file sets explicitly). Alloy sees every container on the Docker host, so on the Pi it
   would also have shipped recall-dsa's and the monitoring stack's logs. Checked with a decoy
@@ -361,7 +369,9 @@ earlier, and all 19 with an explicit window. Give a start and end when searching
 - **Dashboard:** the rate, error-rate, p95 and overall-rate panels exclude `GET /metrics`, so
   Prometheus's own scrape is not counted as traffic (the latency percentile panel already did).
   The "Rate (per-route)" panel had a saved "show only this series" override, left over from a
-  click on the legend, that hid every route but `/metrics`; it is removed.
+  click on the legend, that hid every route but `/metrics`; it is removed. The error-rate panel
+  shows "no traffic" when the app is idle: with the scrapes no longer counted the query divides by
+  nothing and returns no data, where before the scrapes kept it at 0%.
 
 ### Passwords: typed into `.env`, no defaults
 
