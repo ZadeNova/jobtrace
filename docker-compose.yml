@@ -33,7 +33,12 @@ services:
       # mem_limit instead of being killed at it. It is a target, not a hard limit.
       GOMEMLIMIT: 48MiB
     ports:
-      - "8080:8080"
+      # The only port meant to be reached from another machine. Docker publishes on every network
+      # interface unless given an address, and its own firewall rules bypass ufw, so the address
+      # is the control: set APP_BIND_ADDRESS in .env to the machine's Tailscale address to serve
+      # over Tailscale only. The default keeps it on this machine. 8081 because the Pi's 8080 is
+      # taken. Every other port below is bound to 127.0.0.1.
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:8081:8080"
     # No depends_on for tempo: tracing must never keep the app from starting.
     depends_on:
       postgres:
@@ -48,7 +53,7 @@ services:
       - "./observability/prometheus.yml:/etc/prometheus/prometheus.yml:z"
       - "jobtrace_prometheus_data:/prometheus"
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
 
   grafana:
     # Same minor version as the Pi's Grafana (13.2), which the dashboard was saved with.
@@ -61,7 +66,7 @@ services:
       # database; without it the login is admin / admin.
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - "jobtrace_grafana_data:/var/lib/grafana"
       - "./observability/grafana/provisioning/datasources/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:z"
@@ -78,7 +83,8 @@ services:
     restart: unless-stopped
     mem_limit: 192m
     ports:
-      - "3100:3100"
+      # Grafana on the Pi runs on the host network, so it reaches Loki here.
+      - "127.0.0.1:3100:3100"
     volumes:
       - "./observability/loki-config.yaml:/etc/loki/loki-config.yaml:z"
       - "jobtrace_loki_data:/loki"
@@ -95,8 +101,8 @@ services:
       - "./observability/tempo.yaml:/etc/tempo/tempo.yaml:z"
       - "jobtrace_tempo_data:/var/tempo"
     ports:
-      # Query API, for curl. Bound to localhost; the app and Grafana reach Tempo over the
-      # compose network, and spans arrive on 4318, which is not published.
+      # Query API, for curl and for the Pi's Grafana. The app and this stack's Grafana reach Tempo
+      # over the compose network, and spans arrive on 4318, which is not published.
       - "127.0.0.1:3200:3200"
 
   alloy:
@@ -110,7 +116,8 @@ services:
       - "./observability/alloy-config.alloy:/etc/alloy/alloy-config.alloy:z"
     command: run --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/alloy-config.alloy
     ports:
-      - "12345:12345"
+      # Alloy's debug UI: the pipeline as a graph, and whether each stage is healthy.
+      - "127.0.0.1:12345:12345"
     depends_on:
       - loki
     user: root
@@ -126,7 +133,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "${POSTGRES_PORT}:5432"
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
     volumes:
       - "jobtrace_pgdata:/var/lib/postgresql/data"
       - "./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:z"

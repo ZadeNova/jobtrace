@@ -55,7 +55,8 @@ seems to need one of these, say so and ask rather than substituting a workaround
 - Accessed over Tailscale on a personal network. Don't commit its addresses.
 - Other services already run there and must keep working: recall-dsa (another Go project),
   Grafana, Prometheus and node exporter.
-- Ports taken: 22, 3000, 8080, 9090, 9100.
+- Ports taken: 22, 3000, 8080, 9090, 9100. JobTrace uses 8081 (app, at the Tailscale address) and,
+  on 127.0.0.1 only, 5432, 3100, 3200 and 12345.
 - JobTrace reuses the Pi's Grafana and Prometheus. The full stack must still run from this repo
   on a PC.
 - Memory is the tight resource. Say what any addition costs, and check the whole stack still fits.

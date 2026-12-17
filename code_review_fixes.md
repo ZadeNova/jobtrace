@@ -22,8 +22,11 @@ Status: **Done** (implemented; committed once checked) Â· **Agreed** (will do) Â
   (Grafana), 9090 (Prometheus), 9100 (node exporter). JobTrace must not use these.
 - On the Pi, JobTrace reuses the existing Grafana and Prometheus. The full stack stays runnable
   from this repo on a PC, and the scrape job, data sources and dashboard stay as files in the repo.
-- SEC1 addresses: app on port 8081 at the Tailscale address (set in `.env`, localhost by
-  default); Postgres, Loki and Tempo on localhost; Alloy not published.
+- SEC1 addresses: app on port 8081 at the Tailscale address (`APP_BIND_ADDRESS` in `.env`,
+  localhost by default); Postgres, Loki, Tempo, Prometheus, Grafana and Alloy's debug UI (12345) on
+  localhost; Alloy's other ports and Tempo's 4318 not published.
+- On the Pi, Prometheus (host network) scrapes the app at `<tailscale-address>:8081`: add that job to
+  the Pi's own `prometheus.yml` (never to this repo), after backing the file up.
 
 ## The Pi's existing monitoring (checked 2026-12-17)
 
@@ -43,13 +46,20 @@ Status: **Done** (implemented; committed once checked) Â· **Agreed** (will do) Â
 ## To check before deploying
 
 - The existing dashboards and scrape jobs still work after the changes.
-- After a reboot, the app can still bind to the Tailscale address.
+- After a reboot, the app can still bind to the Tailscale address. If Docker starts before
+  Tailscale has its address the bind fails; the fix would be a systemd drop-in making Docker start
+  after `tailscaled` (edits the Pi's Docker unit, so ask first). The Pi is to be rebooted for this.
+- On the Pi, `ss -tlnp` shows 8081 on the Tailscale address only and 5432, 3100, 3200 and 12345 on
+  127.0.0.1. From another tailnet device `http://<tailscale-address>:8081/readyz` answers; from a LAN
+  device the Pi's LAN address refuses 8081 and 5432.
+- The Pi's Docker version: older Docker could expose ports bound to 127.0.0.1 to other hosts on the
+  same LAN segment (believed fixed in Engine 28; not verified). The LAN check above covers it.
 
 ## Security
 
 | ID | Severity | Item | Status |
 |---|---|---|---|
-| SEC1 | High | Publish ports only on the addresses listed under Setup decisions | Agreed |
+| SEC1 | High | Publish ports only on the addresses listed under Setup decisions. Checked on a PC with its real Tailscale address; the Pi checks are under "To check before deploying" | Done |
 | SEC2 | High | No login on the API; access is limited by the network instead | Accepted risk |
 | SEC3 | High | Replace default passwords: you type them into `.env`, there is no default, and Compose refuses to start without them (Grafana's is passed through in Compose) | Done |
 | SEC4 | High | Alloy runs as root with the Docker socket; revisit with Kubernetes | Accepted risk |

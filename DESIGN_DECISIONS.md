@@ -391,3 +391,35 @@ be demanded by the Compose file, because Compose checks every variable in the fi
 are started. That is for the Pi deployment design (SEC1 and the Pi override) to settle. Secrets in
 `.env` can be read by anyone who can run `docker inspect` on the host; Kubernetes Secrets are the
 better home once we get there.
+
+### Ports are published on one address each
+
+Docker publishes `"3000:3000"` on every network interface, and its own firewall rules sit ahead of
+`ufw`, so a firewall rule would not have protected the database or Loki on the Pi. The address in
+the port mapping is the control. The app is `${APP_BIND_ADDRESS:-127.0.0.1}:8081:8080`: the Pi's
+`.env` sets the Tailscale address, so the app is reachable over Tailscale and nowhere else, as
+recall-dsa already is. The default is localhost, not a required value: forgetting it leaves the app
+unreachable, not exposed. 8081 because the Pi's 8080 belongs to recall-dsa. Postgres, Loki, Tempo,
+Prometheus, Grafana and Alloy's debug UI are `127.0.0.1` only (the Pi's Grafana runs on the host
+network, so it still reaches Loki and Tempo on localhost); Tempo's 4318 and Alloy's other ports are
+not published at all. Containers reach each other by name on the Compose network, so none of this
+affects them.
+
+**Checked** on the PC, which has a LAN address and a Tailscale address: with the default, every port
+answered on `127.0.0.1` and was refused on both others; with `APP_BIND_ADDRESS` set to the Tailscale
+address, 8081 answered there and nowhere else. Metrics, logs, traces, the Grafana datasources, the
+Alloy UI and the database tests all still worked.
+
+**Alloy's debug UI** shows the log pipeline as a graph and whether each stage is healthy. It is not
+needed day to day (`docker logs jobtrace-alloy` usually says why logs are missing), but it is
+the quickest way to see a broken pipeline, so it is kept on localhost, and reached on the Pi through
+an SSH tunnel.
+
+**On the Pi, Prometheus** runs on the host network and must scrape `<tailscale-address>:8081`, because
+the app no longer listens on localhost. That address goes in the Pi's own `prometheus.yml`, not in
+this repo. `/metrics` is on the app's port, so anything on the tailnet can read it (counts and
+timings only).
+
+**Not yet checked:** the Pi itself (the Tailscale bind across a reboot, the LAN refusal) and whether
+its Docker version exposes `127.0.0.1` ports to the LAN. Both are on the list in
+`code_review_fixes.md`.

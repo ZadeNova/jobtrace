@@ -54,7 +54,10 @@ single quote itself. `.env` is not committed.
 docker compose up -d --build
 ```
 
-Then open http://localhost:8080. Grafana is on port 3000 and Prometheus on 9090.
+Then open http://localhost:8081. Grafana is on port 3000, Prometheus on 9090 and Alloy's debug UI
+on 12345. Only the app's port can be reached from another machine, and only at the address in
+`APP_BIND_ADDRESS` in `.env` (`127.0.0.1` by default, so only this machine). On the Raspberry Pi,
+set it to the Pi's Tailscale address; every other port stays on `127.0.0.1`.
 `docker/seed-dev.sql` has example data for a separate demo database, and the comment at
 the top says how to use it.
 
