@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -82,10 +81,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	dsn := fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
-		cfg.PostgresHost, cfg.PostgresPort, cfg.PostgresUser, cfg.PostgresPassword, cfg.PostgresDB,
-	)
+	dsn := cfg.DSN()
 
 	// Migrations get a connection of their own, closed before the app's pool is opened.
 	err = jobtracedb.RunMigrations(dsn, "migrations")

@@ -2,6 +2,8 @@ package config
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 )
 
@@ -27,4 +29,18 @@ func Load() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// DSN returns the connection string for lib/pq as a postgres:// URL. Building it with net/url
+// escapes the user and password, so one containing a space, quote, @, / or % still connects.
+// A key=value string would break on those characters, and silently so for a space.
+func (c Config) DSN() string {
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(c.PostgresUser, c.PostgresPassword),
+		Host:     net.JoinHostPort(c.PostgresHost, c.PostgresPort),
+		Path:     "/" + c.PostgresDB,
+		RawQuery: "sslmode=disable",
+	}
+	return u.String()
 }

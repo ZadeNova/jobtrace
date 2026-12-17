@@ -2,7 +2,6 @@ package db
 
 import (
 	"database/sql"
-	"fmt"
 	"log"
 	"os"
 	"testing"
@@ -25,10 +24,10 @@ func TestMain(m *testing.M) {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
-	dsn := fmt.Sprintf(
-		"host=localhost port=%s user=%s password=%s dbname=jobtrace_test sslmode=disable",
-		cfg.PostgresPort, cfg.PostgresUser, cfg.PostgresPassword,
-	)
+	// The tests always run against the local server and their own database.
+	cfg.PostgresHost = "localhost"
+	cfg.PostgresDB = "jobtrace_test"
+	dsn := cfg.DSN()
 
 	testDB, err = sql.Open("postgres", dsn)
 	if err != nil {
