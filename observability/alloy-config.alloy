@@ -5,6 +5,16 @@ discovery.docker "containers" {
 discovery.relabel "containers" {
   targets = discovery.docker.containers.targets
 
+  // Collect only this stack's containers, which docker-compose.yml names jobtrace-*. Alloy sees
+  // every container on the Docker host, so on a machine that runs other things (the Pi) it
+  // would ship their logs to Loki too. A container that matches no rule is kept, so this has
+  // to be an explicit "keep"; names arrive with a leading slash.
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/jobtrace-.*"
+    action        = "keep"
+  }
+
   rule {
     source_labels = ["__meta_docker_container_name"]
     regex         = "/(.*)"
