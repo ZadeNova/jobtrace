@@ -66,7 +66,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "rate(http_requests_total[5m])",
+                        "expr": "rate(http_requests_total{route!=\"GET /metrics\"}[5m])",
                         "legendFormat": "__auto",
                         "range": true
                       }
@@ -154,32 +154,7 @@
                     }
                   }
                 },
-                "overrides": [
-                  {
-                    "__systemRef": "hideSeriesFrom",
-                    "matcher": {
-                      "id": "byNames",
-                      "options": {
-                        "mode": "exclude",
-                        "names": [
-                          "{instance=\"app:8080\", job=\"jobtrace\", route=\"GET /metrics\", status=\"200\"}"
-                        ],
-                        "prefix": "All except:",
-                        "readOnly": true
-                      }
-                    },
-                    "properties": [
-                      {
-                        "id": "custom.hideFrom",
-                        "value": {
-                          "legend": false,
-                          "tooltip": true,
-                          "viz": true
-                        }
-                      }
-                    ]
-                  }
-                ]
+                "overrides": []
               }
             }
           }
@@ -208,7 +183,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "(sum(rate(http_requests_total{status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_requests_total[5m])) * 100",
+                        "expr": "(sum(rate(http_requests_total{route!=\"GET /metrics\", status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_requests_total{route!=\"GET /metrics\"}[5m])) * 100",
                         "legendFormat": "__auto",
                         "range": true
                       }
@@ -297,7 +272,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m]))",
+                        "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{route!=\"GET /metrics\"}[5m]))",
                         "legendFormat": "__auto",
                         "range": true
                       }
@@ -411,7 +386,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "sum(rate(http_requests_total[5m]))",
+                        "expr": "sum(rate(http_requests_total{route!=\"GET /metrics\"}[5m]))",
                         "legendFormat": "__auto",
                         "range": true
                       }
