@@ -584,3 +584,20 @@ Chrome still reports one table, five rows and 20 cells; VoiceOver and TalkBack w
 `overflow-wrap: anywhere` on headings, table cells, notes and banners. One 170-character company
 name or a long URL used to make the whole page 2,173px wide at phone size; now nothing overflows.
 
+### Focus after a delete confirmation
+
+Asking moves focus to Cancel (the safe choice), cancelling returns it to Delete, and a deleted
+event leaves focus on the Timeline heading. **Why:** the buttons are swapped in place, which
+removes the focused element and drops focus to the top of the page for keyboard and screen-reader
+users.
+
+### Supported browsers
+
+The last two years of iOS Safari and Chrome (Chrome 116+, Safari 17.4+); no fallback for
+`AbortSignal.any()`. **Why:** both versions are more than two years old, so a fallback would be
+code for browsers outside the target. If an older device ever matters, the fix is a few lines in
+`api.js` that combine the two signals by hand.
+
+**Not changed:** the form fields still have no `maxlength` (a typed value over the limit comes back
+as the API's 400 message). Adding it would stop typing silently at the limit, and the browser counts
+UTF-16 units while the API counts characters.

@@ -131,8 +131,8 @@ a { color: var(--link); }
 h1, h2, .subtitle, .prose, .timeline-title, .banner-error, td { overflow-wrap: anywhere; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-h1:focus { outline: none; }
-h1:focus-visible { outline: 2px solid var(--accent); }
+h1:focus, h2:focus { outline: none; }
+h1:focus-visible, h2:focus-visible { outline: 2px solid var(--accent); }
 
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .meta { font-size: var(--text-sm); color: var(--muted-text); }

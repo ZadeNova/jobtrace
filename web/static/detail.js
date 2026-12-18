@@ -62,6 +62,33 @@ export default (id) => ({
     }
   },
 
+  // The confirmation swaps one set of buttons for another, which removes the button that had
+  // keyboard focus and drops focus back to the top of the page. These put it somewhere sensible:
+  // on the safe choice (Cancel) when asking, back on the Delete button when cancelling, and on
+  // the Timeline heading after an event has gone.
+  focusLater(...selectors) {
+    this.$nextTick(() => {
+      for (const selector of selectors) {
+        const el = document.querySelector(selector);
+        if (el) {
+          el.focus();
+          return;
+        }
+      }
+    });
+  },
+
+  askDelete(target) {
+    this.confirming = target;
+    this.focusLater(target === 'application' ? '#cancel-delete-application' : '#cancel-delete-event');
+  },
+
+  cancelDelete() {
+    const target = this.confirming;
+    this.confirming = null;
+    this.focusLater(target === 'application' ? '#delete-application' : '#delete-event');
+  },
+
   async addEvent() {
     if (this.working) return;
     this.working = true;
@@ -82,15 +109,19 @@ export default (id) => ({
     if (this.working) return;
     this.working = true;
     this.actionError = null;
+    let refused = false;
     try {
       await api.deleteEvent(id, eventId);
     } catch (err) {
       this.actionError = describeError(err).message;
+      refused = true;
     }
     this.confirming = null;
     this.working = false;
     // Refresh either way: after a refusal the timeline may not be what was on screen.
     await this.load({ quiet: true });
+    // The deleted event's button is gone; after a refusal the Delete button is still there.
+    this.focusLater(...(refused ? ['#delete-event', '#detail-timeline'] : ['#detail-timeline']));
   },
 
   async deleteApplication() {
@@ -104,6 +135,7 @@ export default (id) => ({
       this.actionError = describeError(err).message;
       this.confirming = null;
       this.working = false;
+      this.focusLater('#delete-application');
     }
   },
 

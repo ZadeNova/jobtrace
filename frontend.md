@@ -144,7 +144,14 @@ Answers "what is happening with my job search right now?" using existing endpoin
 - **The list shows a "Last update" column** (relative, from `status_updated_at`), because
   the daily question is "who should I follow up with?".
 - **Deletes are confirmed inline**, not with `confirm()`, so the confirmation is accessible,
-  consistent and works in any environment.
+  consistent and works in any environment. Because the confirmation swaps one set of buttons for
+  another, `detail.js` moves keyboard focus itself: to Cancel when the question appears, back to
+  the Delete button on Cancel or if the server refuses, and to the Timeline heading after an event
+  is deleted (deleting the whole application navigates, and the router focuses the new page's `h1`).
+- **Supported browsers: the last two years of iOS Safari and Chrome**, in practice Chrome 116+ and
+  Safari / iOS 17.4+. The floor comes from `AbortSignal.any()` in `api.js` (Chrome 116, Safari 17.4;
+  `AbortSignal.timeout()` is older). On an older browser every data request fails before it is sent,
+  so every page shows "Something went wrong". There is deliberately no fallback.
 - **Hash routing** (not the History API): `http.FileServer` would 404 on a path like
   `/applications/12` unless a fallback handler were added to Go. Hash routing keeps the
   browser back button, refresh and bookmarks working with no server change.

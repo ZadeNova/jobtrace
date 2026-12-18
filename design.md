@@ -184,7 +184,7 @@ Layout:
 - **Empty:** a plain paragraph in place of the table or chart, with a link to the next action ("No applications yet — add one").
 - **In flight:** a submitting button is disabled and its label changes ("Saving…").
 
-**Confirm** — inline, not a native dialog: the Delete button is replaced in place by "Delete this update?" (or "Delete this application and its history?") with a danger Delete and a secondary Cancel, announced with `role="alert"`.
+**Confirm** — inline, not a native dialog: the Delete button is replaced in place by "Delete this update?" (or "Delete this application and its history?") with a danger Delete and a secondary Cancel, announced with `role="alert"`. Focus moves to Cancel when the question appears and returns to the Delete button on Cancel (or to the Timeline `h2`, which has `tabindex="-1"`, after an event is deleted); headings focused this way show the ring only for keyboard users, like the `h1`.
 
 **Charts (Plotly)**
 - Plotly cannot read CSS variables. Read the resolved token values with `getComputedStyle(document.documentElement)` when rendering and re-render when the theme changes.

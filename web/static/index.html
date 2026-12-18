@@ -272,13 +272,13 @@
                   <div class="confirm" role="alert">
                     <span>Delete this application and its history?</span>
                     <button class="btn btn-danger btn-small" type="button" :disabled="working" @click="deleteApplication()" x-text="working ? 'Deleting…' : 'Delete'"></button>
-                    <button class="btn btn-secondary btn-small" type="button" :disabled="working" @click="confirming = null">Cancel</button>
+                    <button class="btn btn-secondary btn-small" type="button" id="cancel-delete-application" :disabled="working" @click="cancelDelete()">Cancel</button>
                   </div>
                 </template>
                 <template x-if="confirming !== 'application'">
                   <div class="confirm">
                     <a class="btn btn-secondary btn-small" :href="'#/applications/' + key + '/edit'">Edit</a>
-                    <button class="btn btn-secondary btn-small" type="button" id="delete-application" @click="confirming = 'application'">Delete</button>
+                    <button class="btn btn-secondary btn-small" type="button" id="delete-application" @click="askDelete('application')">Delete</button>
                   </div>
                 </template>
               </div>
@@ -313,7 +313,7 @@
                 </dl>
 
                 <section class="section" aria-labelledby="detail-timeline">
-                  <h2 id="detail-timeline">Timeline</h2>
+                  <h2 id="detail-timeline" tabindex="-1">Timeline</h2>
                   <ol class="timeline">
                     <template x-for="event in events" :key="event.id">
                       <li :data-status="event.status">
@@ -321,14 +321,14 @@
                           <span class="timeline-title" x-text="$fmt.eventTitle(event)"></span>
                           <span class="mono meta" x-text="$fmt.formatDateTime(event.occurred_at)"></span>
                           <template x-if="event.id === deletableEventId && confirming !== event.id">
-                            <button class="btn btn-secondary btn-small" type="button" @click="confirming = event.id"
+                            <button class="btn btn-secondary btn-small" type="button" id="delete-event" @click="askDelete(event.id)"
                                     :aria-label="'Delete ' + $fmt.eventTitle(event)">Delete</button>
                           </template>
                           <template x-if="event.id === deletableEventId && confirming === event.id">
                             <span class="confirm" role="alert">
                               <span>Delete this update?</span>
                               <button class="btn btn-danger btn-small" type="button" :disabled="working" @click="deleteEvent(event.id)" x-text="working ? 'Deleting…' : 'Delete'"></button>
-                              <button class="btn btn-secondary btn-small" type="button" :disabled="working" @click="confirming = null">Cancel</button>
+                              <button class="btn btn-secondary btn-small" type="button" id="cancel-delete-event" :disabled="working" @click="cancelDelete()">Cancel</button>
                             </span>
                           </template>
                         </div>
