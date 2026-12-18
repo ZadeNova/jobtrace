@@ -134,6 +134,8 @@ Answers "what is happening with my job search right now?" using existing endpoin
 - **Route changes are announced.** On every hash route change (not first load) focus moves
   to the new page's `h1`, `document.title` updates, and the active nav link gets
   `aria-current="page"`, so keyboard and screen-reader users keep their place.
+- **Long text wraps.** Names, roles, URLs and notes break anywhere (`overflow-wrap: anywhere`) instead of
+  making the page scroll sideways.
 - **The list shows a "Last update" column** (relative, from `status_updated_at`), because
   the daily question is "who should I follow up with?".
 - **Deletes are confirmed inline**, not with `confirm()`, so the confirmation is accessible,

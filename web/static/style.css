@@ -126,6 +126,10 @@ h2 { font-size: var(--text-lg); }
 p { margin: 0; }
 a { color: var(--link); }
 
+/* Text that comes from the user (names, URLs, notes) can contain a very long word. Let it
+   break anywhere rather than push the page wider than the screen. */
+h1, h2, .subtitle, .prose, .timeline-title, .banner-error, td { overflow-wrap: anywhere; }
+
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 h1:focus { outline: none; }
 h1:focus-visible { outline: 2px solid var(--accent); }

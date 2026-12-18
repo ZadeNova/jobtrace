@@ -138,6 +138,7 @@ Layout:
 - **Density:** this is a daily-use tool, so it is compact and table-first. Table cells use `padding: var(--space-2) var(--space-3)`; content is left-aligned, with no centered layouts.
 - **Primitives** (flex, `flex-wrap: wrap`): `.figures` (gap `--space-6`), `.field-row` (children `flex: 1; min-width: 220px`), `.filter-bar`, `.form-actions`, `.pagination` (space-between).
 - **Tables** (desktop): wrapped in `.table-scroll` (`overflow-x: auto`); left-aligned, top-aligned, 1px bottom borders only, no zebra, no vertical rules.
+- **Long text:** `h1`, `h2`, `.subtitle`, `.prose`, `.timeline-title`, `.banner-error` and `td` use `overflow-wrap: anywhere`, so a long name or URL wraps instead of widening the page.
 - **Touch targets:** buttons and pagination controls are at least 2.5rem tall at the mobile breakpoint.
 
 ## 5. Borders and surfaces

@@ -565,3 +565,8 @@ a Retry; the flow table below carries the same data.
 example on odd data such as the cycles in API10) the page said "Loading the chart…" for ever.
 The message no longer blames the library because the two failures look the same to the user.
 
+### Long text wraps
+
+`overflow-wrap: anywhere` on headings, table cells, notes and banners. One 170-character company
+name or a long URL used to make the whole page 2,173px wide at phone size; now nothing overflows.
+
