@@ -29,12 +29,21 @@ type FlowEdge struct {
 func GetFunnelSummary(ctx context.Context, db *sql.DB) (FunnelSummary, error) {
 	var s FunnelSummary
 
+	// offeredAfterInterview counts the offers that belong to an interviewed application. An offer
+	// with no interview (a direct hire) is still an offer, so Offered includes it, but it must stay
+	// out of the offer rate of interviews, or that rate could pass 100%.
+	var offeredAfterInterview int
+
 	err := db.QueryRowContext(ctx,
 		`SELECT
 			(SELECT COUNT(*) FROM job_applications),
 			(SELECT COUNT(DISTINCT job_application_id) FROM application_events WHERE status = 'interviewing'),
-			(SELECT COUNT(DISTINCT job_application_id) FROM application_events WHERE status = 'offer')`,
-	).Scan(&s.TotalApplications, &s.Interviewed, &s.Offered)
+			(SELECT COUNT(DISTINCT job_application_id) FROM application_events WHERE status = 'offer'),
+			(SELECT COUNT(DISTINCT o.job_application_id) FROM application_events o
+				WHERE o.status = 'offer'
+				AND EXISTS (SELECT 1 FROM application_events i
+					WHERE i.job_application_id = o.job_application_id AND i.status = 'interviewing'))`,
+	).Scan(&s.TotalApplications, &s.Interviewed, &s.Offered, &offeredAfterInterview)
 	if err != nil {
 		return FunnelSummary{}, fmt.Errorf("querying funnel summary: %w", err)
 	}
@@ -45,7 +54,7 @@ func GetFunnelSummary(ctx context.Context, db *sql.DB) (FunnelSummary, error) {
 		s.OfferRateOfTotal = float64(s.Offered) / float64(s.TotalApplications) * 100
 	}
 	if s.Interviewed > 0 {
-		s.OfferRateOfInterviews = float64(s.Offered) / float64(s.Interviewed) * 100
+		s.OfferRateOfInterviews = float64(offeredAfterInterview) / float64(s.Interviewed) * 100
 	}
 
 	return s, nil

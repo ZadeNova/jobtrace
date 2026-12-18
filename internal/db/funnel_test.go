@@ -74,3 +74,39 @@ func TestGetFunnelSummary_NoInterviews(t *testing.T) {
 		t.Errorf("summary = %+v, want 1 application and zero rates", got)
 	}
 }
+
+// An offer that did not come after an interview (a direct hire, or an offer logged without an
+// "interviewing" event) is still an offer, but it must not count toward "of the interviews, how many
+// became offers", or that rate passes 100%.
+func TestGetFunnelSummary_OfferWithoutInterview(t *testing.T) {
+	clearApplications(t)
+
+	interviewedAndOffered := newTestApplication(t, "Funnel Both", "Role")
+	addEvent(t, interviewedAndOffered.ID, "interviewing")
+	addEvent(t, interviewedAndOffered.ID, "offer")
+	interviewedOnly := newTestApplication(t, "Funnel Interview Only", "Role")
+	addEvent(t, interviewedOnly.ID, "interviewing")
+	for _, name := range []string{"Funnel Direct One", "Funnel Direct Two"} {
+		direct := newTestApplication(t, name, "Role")
+		addEvent(t, direct.ID, "offer")
+	}
+
+	got, err := GetFunnelSummary(t.Context(), testDB)
+	if err != nil {
+		t.Fatalf("GetFunnelSummary returned error: %v", err)
+	}
+
+	// All three offers are offers: the Overview page's "Offers" figure and the rate of all
+	// applications are about them.
+	if got.TotalApplications != 4 || got.Interviewed != 2 || got.Offered != 3 {
+		t.Errorf("counts = total %d, interviewed %d, offered %d, want 4, 2, 3",
+			got.TotalApplications, got.Interviewed, got.Offered)
+	}
+	if !sameFloat(got.OfferRateOfTotal, 75) {
+		t.Errorf("OfferRateOfTotal = %v, want 75", got.OfferRateOfTotal)
+	}
+	// Of the two interviewed applications, one got an offer.
+	if !sameFloat(got.OfferRateOfInterviews, 50) {
+		t.Errorf("OfferRateOfInterviews = %v, want 50", got.OfferRateOfInterviews)
+	}
+}
