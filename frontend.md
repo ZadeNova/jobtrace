@@ -134,6 +134,11 @@ Answers "what is happening with my job search right now?" using existing endpoin
 - **Route changes are announced.** On every hash route change (not first load) focus moves
   to the new page's `h1`, `document.title` updates, and the active nav link gets
   `aria-current="page"`, so keyboard and screen-reader users keep their place.
+- **Applications tables become stacked rows on phones** (under 640px, Overview's recent list and the
+  Applications list): company and status on the first line, the role under it, then "Applied" and
+  "Last update" with their labels. The header row is hidden visually but kept, and the markup sets
+  explicit ARIA table roles because changing `display` on table elements can drop table semantics in
+  some browsers. The flow table on Stats stays a plain scrolling table.
 - **Long text wraps.** Names, roles, URLs and notes break anywhere (`overflow-wrap: anywhere`) instead of
   making the page scroll sideways.
 - **The list shows a "Last update" column** (relative, from `status_updated_at`), because
@@ -220,8 +225,8 @@ Answers "what is happening with my job search right now?" using existing endpoin
 - Status breakdown chart + Sankey funnel of application stages
 - Light/dark theme toggle (defaults to the OS setting, persisted in `localStorage`)
 - Loading, error (with retry), empty and in-flight states for every fetch
-- Responsive down to mobile (one breakpoint, table collapses to stacked cards); visible
-  keyboard focus states
+- Responsive down to mobile (one breakpoint, 640px; the applications tables become stacked rows);
+  visible keyboard focus states
 
 ## Explicit non-goals
 

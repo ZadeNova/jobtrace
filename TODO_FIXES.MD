@@ -48,7 +48,7 @@ marks the items suggested as blockers for the Pi.
 | UI2 | Low | **Done.** Long names and URLs don't wrap | The page scrolls sideways on phones |
 | UI3 | Low | Keyboard focus is lost after confirming a delete | Harder with a keyboard or screen reader |
 | UI4 | Low | Data doesn't load on older browsers | For example iOS Safari before 17.4 |
-| UI5 | Medium | Applications table is clipped at phone width | Status is cut off and dates are off screen |
+| UI5 | Medium | **Done.** Applications table is clipped at phone width | Status is cut off and dates are off screen |
 
 ## Tests, CI, code and docs
 

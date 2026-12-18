@@ -565,6 +565,20 @@ a Retry; the flow table below carries the same data.
 example on odd data such as the cycles in API10) the page said "Loading the chart…" for ever.
 The message no longer blames the library because the two failures look the same to the user.
 
+### Phone layout: stacked rows, not a scrolling table
+
+Under 640px the two applications tables (Overview's recent list and the Applications list) turn
+each row into a stack: company and status, then the role, then "Applied" and "Last update" with
+their labels. Other tables, such as the Stats flow table, still scroll sideways. The markup sets
+explicit ARIA table roles and the header row is hidden visually, not removed.
+
+**Why:** at 390px only the Company column was visible, so status and dates, the things the page
+exists to show, sat off screen. `design.md` had said "plain scrolling table, cards only if testing
+shows it does not fit" and `frontend.md` said "stacked cards"; testing showed it does not fit, so
+`frontend.md` won and `design.md` was updated. **Trade-off:** changing `display` on table elements
+can drop table semantics for screen readers, hence the explicit roles. The accessibility tree in
+Chrome still reports one table, five rows and 20 cells; VoiceOver and TalkBack were not tried.
+
 ### Long text wraps
 
 `overflow-wrap: anywhere` on headings, table cells, notes and banners. One 170-character company

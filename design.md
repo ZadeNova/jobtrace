@@ -9,7 +9,7 @@ Alpine.js + `fetch()` — no server-rendered templates, no htmx.
 
 - All CSS lives in `web/static/style.css` (see the file split in `frontend.md`). No framework, no build step.
 - Component CSS references **semantic tokens only** — never raw `--color-*` values or hex codes.
-- Status: this spec is **implemented in `web/static/`** and was matched to the clickable mockup approved on 2026-09-21 (the "JobTrace Frontend Mockup" artifact, which is the visual reference; its "Mockup controls" bar is not part of the design). Values in section 10 are still undecided; update this file when real screens change anything.
+- Status: this spec is **implemented in `web/static/`** and was matched to the clickable mockup approved on 2026-09-21 (the "JobTrace Frontend Mockup" artifact, which is the visual reference; its "Mockup controls" bar is not part of the design). Section 10 lists anything still undecided; update this file when real screens change anything.
 
 ---
 
@@ -134,10 +134,11 @@ Tokens:
 Layout:
 
 - **Page:** `max-width: 1200px; margin: var(--space-8) auto; padding-inline: var(--space-4)`. Never let the body scroll horizontally.
-- **Breakpoint:** one, at `640px`. Below it multi-column form rows go single-column, the nav wraps, buttons reach a 2.5rem touch height, and the Sankey grows taller (520px). Tables stay plain tables inside `.table-scroll`; stacked cards are added only if a plain table does not fit on a phone (see section 10).
+- **Breakpoint:** one, at `640px`. Below it multi-column form rows go single-column, the nav wraps, buttons reach a 2.5rem touch height, and the Sankey grows taller (520px). The two applications tables become stacked rows (section 4, Tables); other tables stay plain tables inside `.table-scroll`.
 - **Density:** this is a daily-use tool, so it is compact and table-first. Table cells use `padding: var(--space-2) var(--space-3)`; content is left-aligned, with no centered layouts.
 - **Primitives** (flex, `flex-wrap: wrap`): `.figures` (gap `--space-6`), `.field-row` (children `flex: 1; min-width: 220px`), `.filter-bar`, `.form-actions`, `.pagination` (space-between).
 - **Tables** (desktop): wrapped in `.table-scroll` (`overflow-x: auto`); left-aligned, top-aligned, 1px bottom borders only, no zebra, no vertical rules.
+- **Tables** (under 640px): the applications tables (`table.stack`) turn each row into a flex stack with a 1px bottom border: company and status on the first line, the role on the second, then the dates, each date preceded by its column name from `data-label` (`--text-xs`, muted). Order is set with CSS `order`; the only link is the company, so keyboard order is unaffected. The header row is hidden visually (not `display: none`) and the elements carry explicit ARIA table roles. Other tables, such as the Stats flow table, stay plain tables that scroll sideways.
 - **Long text:** `h1`, `h2`, `.subtitle`, `.prose`, `.timeline-title`, `.banner-error` and `td` use `overflow-wrap: anywhere`, so a long name or URL wraps instead of widening the page.
 - **Touch targets:** buttons and pagination controls are at least 2.5rem tall at the mobile breakpoint.
 
@@ -171,7 +172,7 @@ Layout:
 
 **Forms** (`.form`) — labels above fields, an optional-notes hint in muted text, invalid fields get a `--danger` border and an inline message; a refusal from the server appears as an error banner above the fields and the button becomes usable again.
 
-**Applications list** — a plain table: company (the link), role, status, applied date (mono), and last update (relative, mono, muted, exact instant in `title`). The whole row is clickable. On narrow screens it scrolls horizontally inside `.table-scroll`.
+**Applications list** — a plain table: company (the link), role, status, applied date (mono), and last update (relative, mono, muted, exact instant in `title`). The whole row is clickable. On phones each row becomes a stack (section 4).
 
 **Filter bar** — Company and Role text inputs, a status select, applied-after and applied-before date inputs, and a Clear button. Wraps.
 
@@ -239,4 +240,4 @@ Also absent: images, third themes, any CSS framework.
 
 ## 10. Undecided
 
-- **Mobile table.** The mockup keeps a plain table that scrolls horizontally. Stacked cards can break table semantics for screen readers, so add them only if testing on a phone-width viewport shows a plain table does not fit (five columns now, including last update).
+Nothing at the moment. (The mobile table was decided on 2026-12-18: stacked rows for the applications tables, because five columns do not fit at 390px; see `DESIGN_DECISIONS.md`.)

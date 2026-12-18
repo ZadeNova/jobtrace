@@ -94,18 +94,18 @@
                   <a href="#/applications">View all applications</a>
                 </div>
                 <div class="table-scroll">
-                  <table>
-                    <thead>
-                      <tr><th scope="col">Company</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Applied</th><th scope="col">Last update</th></tr>
+                  <table class="stack" role="table">
+                    <thead role="rowgroup">
+                      <tr role="row"><th scope="col" role="columnheader">Company</th><th scope="col" role="columnheader">Role</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Applied</th><th scope="col" role="columnheader">Last update</th></tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       <template x-for="app in recent" :key="app.id">
-                        <tr data-href @click="if (!$event.target.closest('a')) location.hash = '#/applications/' + app.id">
-                          <td><a :href="'#/applications/' + app.id" x-text="app.company"></a></td>
-                          <td class="role" x-text="app.role_title"></td>
-                          <td><span class="status" :data-status="app.current_status" x-text="$fmt.statusText(app.current_status, app.current_round)"></span></td>
-                          <td class="date" x-text="$fmt.formatDate(app.applied_at)"></td>
-                          <td class="updated" :title="$fmt.formatDateTime(app.status_updated_at)" x-text="$fmt.relativeDays(app.status_updated_at)"></td>
+                        <tr role="row" data-href @click="if (!$event.target.closest('a')) location.hash = '#/applications/' + app.id">
+                          <td role="cell"><a :href="'#/applications/' + app.id" x-text="app.company"></a></td>
+                          <td role="cell" class="role" x-text="app.role_title"></td>
+                          <td role="cell" class="status-cell"><span class="status" :data-status="app.current_status" x-text="$fmt.statusText(app.current_status, app.current_round)"></span></td>
+                          <td role="cell" class="date" data-label="Applied" x-text="$fmt.formatDate(app.applied_at)"></td>
+                          <td role="cell" class="updated" data-label="Last update" :title="$fmt.formatDateTime(app.status_updated_at)" x-text="$fmt.relativeDays(app.status_updated_at)"></td>
                         </tr>
                       </template>
                     </tbody>
@@ -169,18 +169,18 @@
           <template x-if="status === 'ready' && total > 0">
             <div>
               <div class="table-scroll">
-                <table>
-                  <thead>
-                    <tr><th scope="col">Company</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Applied</th><th scope="col">Last update</th></tr>
+                <table class="stack" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row"><th scope="col" role="columnheader">Company</th><th scope="col" role="columnheader">Role</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Applied</th><th scope="col" role="columnheader">Last update</th></tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     <template x-for="app in items" :key="app.id">
-                      <tr data-href @click="if (!$event.target.closest('a')) location.hash = '#/applications/' + app.id">
-                        <td><a :href="'#/applications/' + app.id" x-text="app.company"></a></td>
-                        <td class="role" x-text="app.role_title"></td>
-                        <td><span class="status" :data-status="app.current_status" x-text="$fmt.statusText(app.current_status, app.current_round)"></span></td>
-                        <td class="date" x-text="$fmt.formatDate(app.applied_at)"></td>
-                        <td class="updated" :title="$fmt.formatDateTime(app.status_updated_at)" x-text="$fmt.relativeDays(app.status_updated_at)"></td>
+                      <tr role="row" data-href @click="if (!$event.target.closest('a')) location.hash = '#/applications/' + app.id">
+                        <td role="cell"><a :href="'#/applications/' + app.id" x-text="app.company"></a></td>
+                        <td role="cell" class="role" x-text="app.role_title"></td>
+                        <td role="cell" class="status-cell"><span class="status" :data-status="app.current_status" x-text="$fmt.statusText(app.current_status, app.current_round)"></span></td>
+                        <td role="cell" class="date" data-label="Applied" x-text="$fmt.formatDate(app.applied_at)"></td>
+                        <td role="cell" class="updated" data-label="Last update" :title="$fmt.formatDateTime(app.status_updated_at)" x-text="$fmt.relativeDays(app.status_updated_at)"></td>
                       </tr>
                     </template>
                   </tbody>
