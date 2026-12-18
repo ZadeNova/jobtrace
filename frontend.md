@@ -180,6 +180,11 @@ Answers "what is happening with my job search right now?" using existing endpoin
   characters, `notes` 10,000 (on an application or an event), counted in characters. A NUL character or
   bytes that are not valid UTF-8 are refused too, in the search parameters as well. The form fields do
   not set `maxlength` yet, so an over-long value comes back as that 400.
+- **A request body with a key the API does not take is a 400** whose message names the key
+  (`unknown field "compnay"`), for create, update and add-event, so a typo is not a silent no-op. The
+  frontend sends only known keys. (`encoding/json` matches key names case-insensitively, so `Company`
+  is still accepted as `company`.) Anything after the JSON value is a 400 too. The API trims `company`
+  and `role_title` before checking and storing them; `notes` is stored as typed.
 - **Search text is not a pattern:** `%`, `_` and `\` in `company` and `role_title` match themselves.
 
 - **All dates display in Asia/Singapore (SGT).** Single-user app, so the timezone is a
@@ -201,7 +206,8 @@ Answers "what is happening with my job search right now?" using existing endpoin
 - **Notes.** The API treats an omitted or `null` notes field as "leave unchanged", so it cannot
   clear notes. The edit form sends the trimmed text, and clearing sends `""`; the detail page hides
   the Notes section when the text is empty. Add sends no `notes` key when the field is blank.
-  Company and role are trimmed before sending; empty ones are caught client-side and by the server.
+  Company and role are trimmed before sending (the server trims them as well); empty ones are caught
+  client-side and by the server.
 - **Deleting stays honest about races.** After any add or delete the detail page re-fetches
   rather than patching local state, so round numbers and current status are always the server's.
   If the server refuses a delete (`409`, another tab added an event), its message is shown and the

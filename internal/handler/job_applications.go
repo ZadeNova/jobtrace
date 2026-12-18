@@ -7,7 +7,6 @@ import (
 	"math"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	jobtracedb "github.com/ZadeNova/jobtrace/internal/db"
@@ -35,7 +34,9 @@ func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		if strings.TrimSpace(req.Company) == "" || strings.TrimSpace(req.RoleTitle) == "" {
+		trimField(&req.Company)
+		trimField(&req.RoleTitle)
+		if req.Company == "" || req.RoleTitle == "" {
 			writeError(w, http.StatusBadRequest, "company and role_title are required")
 			return
 		}
@@ -218,11 +219,13 @@ func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		// Check the fields. Company and Roletitle literally cannot be empty
-		if req.Company != nil && strings.TrimSpace(*req.Company) == "" {
+		trimField(req.Company)
+		trimField(req.RoleTitle)
+		if req.Company != nil && *req.Company == "" {
 			writeError(w, http.StatusBadRequest, "company cannot be empty")
 			return
 		}
-		if req.RoleTitle != nil && strings.TrimSpace(*req.RoleTitle) == "" {
+		if req.RoleTitle != nil && *req.RoleTitle == "" {
 			writeError(w, http.StatusBadRequest, "role_title cannot be empty")
 			return
 		}

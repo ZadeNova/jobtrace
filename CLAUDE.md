@@ -170,7 +170,10 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
   `beginSnapshot` transaction, so they see the same data.
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`.
 - Handlers respond with `writeJSON` or `writeError`, and record failures with `logError`. They read
-  a JSON body with `decodeJSON`, which requires `Content-Type: application/json`.
+  a JSON body with `decodeJSON`, which requires `Content-Type: application/json` and refuses keys the
+  request does not take (a 400 naming the key).
+- `company` and `role_title` are trimmed with `trimField` in the handler before any check; `notes` is
+  stored as typed.
 - Text from the caller goes through `firstTextProblem` (NUL, invalid UTF-8, length limits) before it
   reaches a query, and search text through `containsPattern`, so `%` and `_` match only themselves.
 - The database connection string comes from `Config.DSN()`; never build one with `Sprintf`.

@@ -31,7 +31,7 @@ marks the items suggested as blockers for the Pi.
 |---|---|---|---|
 | API1 | Medium | Allow setting application and event dates (a design change) | Past applications and interviews can't be recorded |
 | API2 | Low | **Done.** Huge page numbers and NUL characters cause a 500; no length limits | Bad input should get a clear 400 |
-| API3 | Low | Unknown JSON fields are ignored; text isn't trimmed | A typo looks like a successful update |
+| API3 | Low | **Done.** Unknown JSON fields are ignored; text isn't trimmed | A typo looks like a successful update |
 | API4 | Low | **Done.** Escape `%` and `_` in search | They act as wildcards |
 | API5 | Low | **Done.** POST to an unknown path returns 405 | It should be a JSON 404 |
 | API6 | Low | **Done.** Related reads aren't in one transaction | Totals and rows can disagree |

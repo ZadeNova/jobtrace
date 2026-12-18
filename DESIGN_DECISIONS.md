@@ -618,3 +618,23 @@ on the old code both fail within the first few reads (3 of 3 and 3 of 3 runs), o
 pass over 1,500 reads each. **Not covered:** the Stats page makes three separate HTTP requests,
 which no database transaction can span; fixing that would need a combined endpoint.
 
+### Request bodies are strict, and names are trimmed (API3)
+
+`decodeJSON` refuses a key the request does not take (`DisallowUnknownFields`, turned into a 400
+that names the key) and refuses anything after the JSON value. The create and update handlers trim
+`company` and `role_title` with `trimField` before any check, so the empty check and the 200-character
+limit judge what will be stored. `notes` is left exactly as typed.
+
+**Why:** `PATCH {"compnay": "Acme"}` used to answer 200 and change nothing, so a typo looked like
+success. `{"a":1}{"b":2}` was read as the first object and the second silently dropped. `"Acme "` was
+stored with its space, so it displayed differently and had to be typed with the space to be found.
+**Trade-offs:** less tolerance for a client that sends extra keys, which does not matter for a
+single-user tool with one client that sends only known keys. Notes are prose, where leading
+spaces and a trailing newline can be deliberate, so they are not trimmed. Trimming applies to new
+writes only; rows already stored are not rewritten, and the search parameters are not trimmed.
+**Limits:** `encoding/json` matches key names case-insensitively, so `Company` still works. The
+decoder's unknown-key error is plain text with no type, so the key is read from the message
+(`json: unknown field "x"`), covered by a test. **Found while testing:** the check for trailing data
+first decoded into an empty struct, which `DisallowUnknownFields` also applies to, so a second
+object was reported as `unknown field "name"`; it decodes into a `json.RawMessage` now.
+
