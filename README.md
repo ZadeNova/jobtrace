@@ -110,6 +110,9 @@ The test database (`jobtrace_test`) is created the first time Postgres makes its
 already had a volume from before that, create it once with
 `docker compose exec postgres psql -U jobtrace -c "CREATE DATABASE jobtrace_test"`.
 
+The tests connect to `localhost`. To use a database somewhere else (another container or
+machine), set `TEST_POSTGRES_HOST`. Each package empties the test database when it starts.
+
 `-p 1` runs one package at a time. They share a database and some tests compare row
 counts, so running them together makes them flaky.
 

@@ -26,8 +26,12 @@ func TestMain(m *testing.M) {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
-	// The tests always run against the local server and their own database.
+	// The tests run against their own database, never the real one. The server is localhost
+	// unless TEST_POSTGRES_HOST names another (a database in another container or machine).
 	cfg.PostgresHost = "localhost"
+	if host := os.Getenv("TEST_POSTGRES_HOST"); host != "" {
+		cfg.PostgresHost = host
+	}
 	cfg.PostgresDB = "jobtrace_test"
 	dsn := cfg.DSN()
 
