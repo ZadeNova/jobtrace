@@ -44,6 +44,11 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
+		if msg := firstTextProblem(textField{"notes", req.Notes, maxNotesChars}); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+
 		event, err := jobtracedb.CreateApplicationEvent(r.Context(), db, jobApplicationID, req.Status, req.Notes)
 
 		if err != nil {

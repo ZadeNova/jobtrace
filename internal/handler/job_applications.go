@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -39,6 +40,15 @@ func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
+		if msg := firstTextProblem(
+			textField{"company", &req.Company, maxNameChars},
+			textField{"role_title", &req.RoleTitle, maxNameChars},
+			textField{"notes", req.Notes, maxNotesChars},
+		); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+
 		app, err := jobtracedb.CreateJobApplication(r.Context(), db, req.Company, req.RoleTitle, req.Notes)
 
 		if err != nil {
@@ -66,14 +76,15 @@ type listJobApplicationsResponse struct {
 	PageSize int                                `json:"page_size"`
 }
 
-// parsePositiveInt returns def when s is empty, and an error unless s is an integer >= 1.
-func parsePositiveInt(s string, def int) (int, error) {
+// parsePositiveInt returns def when s is empty, and an error unless s is an integer from 1 to max.
+// Without a maximum, page * page_size could overflow and reach Postgres as a negative OFFSET.
+func parsePositiveInt(s string, def, max int) (int, error) {
 	if s == "" {
 		return def, nil
 	}
 	n, err := strconv.Atoi(s)
-	if err != nil || n < 1 {
-		return 0, fmt.Errorf("not a positive integer: %q", s)
+	if err != nil || n < 1 || n > max {
+		return 0, fmt.Errorf("not an integer from 1 to %d: %q", max, s)
 	}
 	return n, nil
 }
@@ -93,10 +104,18 @@ func ListJobApplicationsHandler(db *sql.DB) http.HandlerFunc {
 		}
 
 		if company := r.URL.Query().Get("company"); company != "" {
+			if msg := firstTextProblem(textField{"company", &company, maxNameChars}); msg != "" {
+				writeError(w, http.StatusBadRequest, msg)
+				return
+			}
 			filter.Company = &company
 		}
 
 		if roleTitle := r.URL.Query().Get("role_title"); roleTitle != "" {
+			if msg := firstTextProblem(textField{"role_title", &roleTitle, maxNameChars}); msg != "" {
+				writeError(w, http.StatusBadRequest, msg)
+				return
+			}
 			filter.RoleTitle = &roleTitle
 		}
 
@@ -120,13 +139,14 @@ func ListJobApplicationsHandler(db *sql.DB) http.HandlerFunc {
 			filter.AppliedBefore = &t
 		}
 
-		page, err := parsePositiveInt(r.URL.Query().Get("page"), 1)
+		page, err := parsePositiveInt(r.URL.Query().Get("page"), 1, maxPage)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid page, expected a positive integer")
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid page, expected an integer from 1 to %d", maxPage))
 			return
 		}
 
-		pageSize, err := parsePositiveInt(r.URL.Query().Get("page_size"), defaultPageSize)
+		// A page_size above the maximum is not an error: it is capped just below.
+		pageSize, err := parsePositiveInt(r.URL.Query().Get("page_size"), defaultPageSize, math.MaxInt)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid page_size, expected a positive integer")
 			return
@@ -204,6 +224,14 @@ func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 		}
 		if req.RoleTitle != nil && strings.TrimSpace(*req.RoleTitle) == "" {
 			writeError(w, http.StatusBadRequest, "role_title cannot be empty")
+			return
+		}
+		if msg := firstTextProblem(
+			textField{"company", req.Company, maxNameChars},
+			textField{"role_title", req.RoleTitle, maxNameChars},
+			textField{"notes", req.Notes, maxNotesChars},
+		); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
 			return
 		}
 
