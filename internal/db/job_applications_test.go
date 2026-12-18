@@ -129,6 +129,9 @@ func TestUpdateJobApplication(t *testing.T) {
 
 	newNotes := "Updated after phone screen"
 	updated, err := UpdateJobApplication(t.Context(), testDB, app.ID, nil, nil, &newNotes)
+	if err != nil {
+		t.Fatalf("UpdateJobApplication returned error: %v", err)
+	}
 	if updated.Company != "VISA" {
 		t.Errorf("Company = %q, want %q (should be unchanged)", updated.Company, "VISA")
 	}

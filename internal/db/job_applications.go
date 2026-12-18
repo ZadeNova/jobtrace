@@ -59,7 +59,7 @@ func CreateJobApplication(ctx context.Context, db *sql.DB, company, roleTitle st
 	).Scan(&app.ID, &app.Company, &app.RoleTitle, &app.AppliedAt, &app.Notes, &app.CreatedAt, &app.UpdatedAt)
 
 	if err != nil {
-		return JobApplication{}, fmt.Errorf("Inserting job application: %w", err)
+		return JobApplication{}, fmt.Errorf("inserting job application: %w", err)
 	}
 
 	_, err = tx.ExecContext(ctx,
