@@ -144,8 +144,10 @@ func main() {
 	// request, and the mux records the matched route on the request it is given. With a copy
 	// in between, otelhttp never sees the route and every span is named just "GET".
 	// SecurityHeaders is outermost so every response carries its headers. Recover is inside
-	// Logging so a panic is logged and counted as the 500 it turns into.
-	handlerChain := middleware.SecurityHeaders(middleware.RequestID(middleware.Tracing(middleware.Logging(middleware.Recover(middleware.MaxBodyBytes(maxBodyBytes)(mux))))))
+	// Logging so a panic is logged and counted as the 500 it turns into. APINotFound wraps the mux
+	// itself: it turns a request to an unknown /api/ path into a JSON 404 and hands every other
+	// request to the mux unchanged.
+	handlerChain := middleware.SecurityHeaders(middleware.RequestID(middleware.Tracing(middleware.Logging(middleware.Recover(middleware.MaxBodyBytes(maxBodyBytes)(handler.APINotFound(mux)))))))
 
 	srv := &http.Server{
 		Addr:              ":8080",
