@@ -22,7 +22,50 @@ func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
 	}
 	count := len(ups)
 
-	const name = "jobtrace_migrate_test"
+	m, dsn := scratchMigrator(t, "jobtrace_migrate_test")
+
+	if err := m.Up(); err != nil {
+		t.Fatalf("first Up: %v", err)
+	}
+	if v, dirty, err := m.Version(); err != nil || dirty || int(v) != count {
+		t.Fatalf("after Up: version %d, dirty %v, err %v, want version %d and clean", v, dirty, err, count)
+	}
+
+	for i := count; i >= 1; i-- {
+		if err := m.Steps(-1); err != nil {
+			t.Fatalf("rolling back migration %d: %v", i, err)
+		}
+	}
+	if _, _, err := m.Version(); !errors.Is(err, migrate.ErrNilVersion) {
+		t.Fatalf("after rolling everything back, Version err = %v, want ErrNilVersion", err)
+	}
+
+	// Rolled all the way back, the database holds no table, view or function of ours.
+	var left int
+	err = testDBFor(t, dsn).QueryRow(`
+		SELECT (SELECT count(*) FROM information_schema.tables
+		        WHERE table_schema = 'public' AND table_name <> 'schema_migrations')
+		     + (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+		        WHERE n.nspname = 'public')`).Scan(&left)
+	if err != nil {
+		t.Fatalf("counting what the rollback left behind: %v", err)
+	}
+	if left != 0 {
+		t.Errorf("rollback left %d tables, views or functions behind, want 0", left)
+	}
+
+	if err := m.Up(); err != nil {
+		t.Fatalf("Up after rolling back: %v", err)
+	}
+	if v, dirty, err := m.Version(); err != nil || dirty || int(v) != count {
+		t.Errorf("after second Up: version %d, dirty %v, err %v, want version %d and clean", v, dirty, err, count)
+	}
+}
+
+// scratchMigrator creates an empty database of the given name, a migrator for it, and removes
+// the database when the test ends. It also returns the database's connection string.
+func scratchMigrator(t *testing.T, name string) (*migrate.Migrate, string) {
+	t.Helper()
 	if _, err := testDB.Exec(`DROP DATABASE IF EXISTS ` + name + ` WITH (FORCE)`); err != nil {
 		t.Fatalf("dropping %s: %v", name, err)
 	}
@@ -44,43 +87,7 @@ func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
 		t.Fatalf("migrate.New: %v", err)
 	}
 	t.Cleanup(func() { m.Close() })
-
-	if err := m.Up(); err != nil {
-		t.Fatalf("first Up: %v", err)
-	}
-	if v, dirty, err := m.Version(); err != nil || dirty || int(v) != count {
-		t.Fatalf("after Up: version %d, dirty %v, err %v, want version %d and clean", v, dirty, err, count)
-	}
-
-	for i := count; i >= 1; i-- {
-		if err := m.Steps(-1); err != nil {
-			t.Fatalf("rolling back migration %d: %v", i, err)
-		}
-	}
-	if _, _, err := m.Version(); !errors.Is(err, migrate.ErrNilVersion) {
-		t.Fatalf("after rolling everything back, Version err = %v, want ErrNilVersion", err)
-	}
-
-	// Rolled all the way back, the database holds no table, view or function of ours.
-	var left int
-	err = testDBFor(t, u.String()).QueryRow(`
-		SELECT (SELECT count(*) FROM information_schema.tables
-		        WHERE table_schema = 'public' AND table_name <> 'schema_migrations')
-		     + (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-		        WHERE n.nspname = 'public')`).Scan(&left)
-	if err != nil {
-		t.Fatalf("counting what the rollback left behind: %v", err)
-	}
-	if left != 0 {
-		t.Errorf("rollback left %d tables, views or functions behind, want 0", left)
-	}
-
-	if err := m.Up(); err != nil {
-		t.Fatalf("Up after rolling back: %v", err)
-	}
-	if v, dirty, err := m.Version(); err != nil || dirty || int(v) != count {
-		t.Errorf("after second Up: version %d, dirty %v, err %v, want version %d and clean", v, dirty, err, count)
-	}
+	return m, u.String()
 }
 
 // testDBFor opens a second connection pool, for a database other than the shared test one.

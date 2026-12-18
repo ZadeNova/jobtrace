@@ -638,3 +638,25 @@ decoder's unknown-key error is plain text with no type, so the key is read from 
 first decoded into an empty struct, which `DisallowUnknownFields` also applies to, so a second
 object was reported as `unknown field "name"`; it decodes into a `json.RawMessage` now.
 
+### The database refuses rows the API would never write (API8)
+
+Migration `000006` adds `job_applications_company_not_blank` and `job_applications_role_title_not_blank`
+(`CHECK (company ~ '\S')`, so empty and whitespace-only are refused) and replaces the unnamed event
+check with `application_events_round_matches_status`: an `interviewing` event needs a round above 0,
+every other status needs none.
+
+**Why:** the API enforces these, but only the API did. A hand-written INSERT, a restore or a later
+job could store them, and one `interviewing` event with no round makes `'interviewing_round_' || NULL`
+NULL in the flow query, which fails to scan, so `/api/stats/flow` errors for every application
+(reproduced with a temporary test). Now, before the Pi has real data, is the cheapest moment.
+**Found while testing:** a `CHECK` only fails when its result is *false*, and `NULL > 0` is *NULL*, so
+`(status = 'interviewing' AND round_number > 0) OR (...)` let a NULL round through. The new test
+caught it, and the constraint now says `round_number IS NOT NULL AND round_number > 0`. **Not
+added:** database length limits, which would duplicate the API's 200 and 10,000 in a second place.
+
+**Operations:** the migration fails and changes nothing if an existing row breaks the new rules. The
+file's comment holds two queries to look first. golang-migrate marks the database dirty after a
+failed migration and refuses to start until it is forced, so check before deploying. Checked on the demo
+seed (26 applications, 57 events): no violations, up and down both apply, and down restores the
+original constraint exactly. No dev database existed on the machine this was done on, so it was
+not checked against one.

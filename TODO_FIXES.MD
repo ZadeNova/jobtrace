@@ -36,7 +36,7 @@ marks the items suggested as blockers for the Pi.
 | API5 | Low | **Done.** POST to an unknown path returns 405 | It should be a JSON 404 |
 | API6 | Low | **Done.** Related reads aren't in one transaction | Totals and rows can disagree |
 | API7 | Low | **Done.** Offer rate of interviews can exceed 100% | Offers without an interview are counted |
-| API8 | Low | Database allows a missing round number or empty company | Manual edits can break the flow chart |
+| API8 | Low | **Done** (migration 000006). Database allows a missing round number or empty company | Manual edits can break the flow chart |
 | API9 | Low | `PATCH` can't set `notes` back to null (usually not worth fixing) | A missing value and `null` both mean "leave unchanged" |
 | API10 | Low | No rules on status order; decide whether to add any | Any status can follow any other, which gives odd data and loops in the Sankey |
 
