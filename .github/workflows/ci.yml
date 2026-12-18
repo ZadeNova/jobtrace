@@ -6,13 +6,17 @@ on:
   pull_request:
     branches: [main]
 
+# Third-party actions are pinned to a commit, because a tag such as v7 can be moved to
+# different code later. The tag is in the comment so the pin is readable. To update one,
+# look up the commit of the new tag and change both.
 jobs:
   build:
     runs-on: ubuntu-latest
 
     services:
       postgres:
-        image: postgres:16
+        # Same image as docker-compose.yml: version and digest.
+        image: postgres:16.16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_USER: jobtrace
           POSTGRES_PASSWORD: changeme
@@ -33,12 +37,13 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The Go version comes from the `go` line in go.mod, so there is one place to change.
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.26"
+          go-version-file: go.mod
 
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
@@ -49,6 +54,26 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      # Static analysis: finds likely bugs and suspicious code that vet does not. Version pinned.
+      - name: Staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+
+      # Known vulnerabilities in the Go version and libraries, only those the code can reach.
+      # A finding is a warning, not a failure: a new one can appear before a fix exists, and that
+      # should not turn every build red. Exit code 3 means "found something"; any other failure
+      # (for example the tool could not run) still fails the step. The tool is installed and run
+      # directly because `go run` turns every non-zero exit code into 1.
+      - name: Vulnerability scan
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          status=0
+          "$(go env GOPATH)/bin/govulncheck" ./... || status=$?
+          if [ "$status" -eq 3 ]; then
+            echo "::warning title=govulncheck::Reachable vulnerabilities found. See this step's log."
+          elif [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+
       - name: Create test database
         run: PGPASSWORD=changeme psql -h localhost -U jobtrace -d jobtrace -c "CREATE DATABASE jobtrace_test"
 
@@ -56,3 +81,14 @@ jobs:
       # same time makes the count-comparing tests flaky. -race guards the concurrent code.
       - name: Test
         run: go test -race -p 1 ./...
+
+  # Builds the image so a broken Dockerfile fails here and not on the Pi. It is not pushed
+  # anywhere. amd64 only: the runner is amd64, and ARM64 comes with the Kubernetes work.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: docker build --pull -t jobtrace:ci .

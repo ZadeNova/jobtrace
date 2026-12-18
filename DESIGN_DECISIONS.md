@@ -433,3 +433,38 @@ timings only).
 **Not yet checked:** the Pi itself (the Tailscale bind across a reboot, the LAN refusal) and whether
 its Docker version exposes `127.0.0.1` ports to the LAN. Both are on the list in
 `code_review_fixes.md`.
+
+### CI: pinned versions, static analysis, vulnerability scan and image build
+
+**What:** `.github/workflows/ci.yml` now pins its inputs and has three new checks.
+- **Pinned:** the actions are pinned to a commit (checkout v7.0.1, setup-go v7.1.0), with the tag in a
+  comment, because a tag can be moved to different code. The Go version comes from the `go` line in
+  `go.mod` (`go-version-file`), so a Go upgrade is one edit. The CI Postgres is the same
+  `postgres:16.16@sha256:...` as Compose. The two tools are pinned by version (`staticcheck` v0.8.2,
+  `govulncheck` v1.11.0).
+- **`staticcheck`** fails the build. It finds likely bugs and suspicious code that `go vet` does not.
+- **`govulncheck`** reports known vulnerabilities the code can reach (DEP1 was 19 of them, and nothing
+  in CI noticed). A finding is a warning, not a failure: a new one can appear before a fixed Go
+  version exists, and that should not turn every build red. Exit code 3 means "found something" and
+  becomes a warning annotation; any other failure (the tool could not run) still fails the step.
+- **Image build:** a second job runs `docker build` so a broken Dockerfile fails in CI and not on the
+  Pi. Nothing is pushed.
+
+**Why not `golangci-lint`:** it runs dozens of linters and needs a config file, which means more to
+maintain and style complaints to argue with. `staticcheck` is one tool with almost no settings
+(KISS); it can be swapped later.
+
+**Why amd64 only:** the runner is amd64, and building ARM64 there needs QEMU emulation, which makes
+every push slower. The code is the same on both and already cross-compiles for `linux/arm64`. ARM64
+images are added with the Kubernetes work.
+
+**Gotcha:** `govulncheck` is installed and run as a binary, not with `go run`, because `go run`
+turns every non-zero exit code into 1 and the warning branch would never match.
+
+**Found when adding them:** two `staticcheck` warnings, both fixed: an error message starting with a
+capital letter, and `TestUpdateJobApplication` ignoring the error from the update (it would have
+failed with a confusing message instead of the real error). `govulncheck` found nothing.
+
+**Not verified:** the workflow itself has not run on GitHub yet; the commands were run locally
+(staticcheck, govulncheck including the exit-code 3 case on Go 1.26.6, `docker build`, and the tests).
+Action pins are updated by hand (there is no Dependabot).

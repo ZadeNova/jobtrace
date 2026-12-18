@@ -25,7 +25,8 @@ not feature breadth.
 
 **Infrastructure**
 - Docker and Docker Compose
-- GitHub Actions CI: format, build, vet, tests with the race detector
+- GitHub Actions CI: format, build, vet, `staticcheck`, `govulncheck` (warns only), tests with the
+  race detector, and an image build
 - Planned: Kubernetes (distribution not yet chosen) and a fuller CI pipeline
 
 ## Current phase
@@ -172,7 +173,8 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
 - Secrets live only in the gitignored `.env`. Compose reads required ones as `${VAR:?message}`, so a
   missing value stops it instead of falling back to a default.
 - Docker images (Compose and Dockerfile) are pinned to a version and a digest; never use `latest`.
-  To update one, change both the tag and the digest.
+  To update one, change both the tag and the digest. CI actions are pinned to a commit, with the tag
+  in a comment.
 - Log with `slog`; inside a request use `InfoContext` or `ErrorContext` so trace IDs are added.
 - Never edit an applied migration; add a new up and down pair.
 - Database tests use a real Postgres and run with `go test -race -p 1 ./...`.

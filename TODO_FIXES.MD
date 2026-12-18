@@ -11,7 +11,7 @@ marks the items suggested as blockers for the Pi.
 |---|---|---|---|---|
 | DEP1 | High | **Done.** Upgrade Go (1.26.12) and `x/net` (0.65.0) | Known vulnerabilities the code can reach, including a server crash | Yes |
 | DEP2 | Medium | **Done.** Pin Docker images | The same files can build something different later | Yes |
-| DEP3 | Medium | Pin the Go toolchain, the CI actions and CI's Postgres service image (`postgres:16`); update the actions | Builds aren't reproducible; a tag can be repointed | |
+| DEP3 | Medium | **Done.** Pin the Go toolchain, the CI actions and CI's Postgres service image (`postgres:16`); update the actions | Builds aren't reproducible; a tag can be repointed | |
 | DEP4 | Low | Update modules and libraries | Easier in small steps. Plotly is a major jump, so re-test the Sankey | |
 | DEP5 | Low | **Done.** Dockerfile tidy-up (`-trimpath`, base image tags, `Dockerfile` filename) | Smaller, cleaner image | |
 
@@ -56,8 +56,8 @@ marks the items suggested as blockers for the Pi.
 |---|---|---|---|
 | QA1 | Low | Missing tests (handlers, filters, migrations, frontend) | Changes can break things unnoticed |
 | QA2 | Low | Fragile test setup (shared database, hardcoded host) | Flaky or machine-dependent results |
-| QA3 | Low | CI has no vulnerability scan, static analysis or image build | DEP1 went unnoticed |
-| QA4 | Low | Static analysis warnings and repeated code | Harder to maintain |
+| QA3 | Low | **Done.** CI has no vulnerability scan, static analysis or image build | DEP1 went unnoticed |
+| QA4 | Low | Static analysis warnings and repeated code (the two `staticcheck` warnings are fixed; repeated code is still open) | Harder to maintain |
 | QA5 | Low | **Done.** Add `.gitattributes` with LF line endings | Windows, WSL and Linux disagree about the files |
 | QA6 | Low | **Done.** Ignore `RESUME_BULLETS.md` | `git add .` would publish personal notes |
 | DOC1 | Low | **Done.** README says there is no concurrency | It's false |
