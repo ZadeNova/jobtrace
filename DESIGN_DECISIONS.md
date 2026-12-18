@@ -601,3 +601,20 @@ code for browsers outside the target. If an older device ever matters, the fix i
 **Not changed:** the form fields still have no `maxlength` (a typed value over the limit comes back
 as the API's 400 message). Adding it would stop typing silently at the limit, and the browser counts
 UTF-16 units while the API counts characters.
+
+## Shared code and stored data (API3, API6, API8)
+
+### Related reads share one snapshot (API6)
+
+`ListJobApplications` (the count and the page) and `GetJobApplication` (the header and the
+timeline) now run in one read-only `REPEATABLE READ` transaction, started by `beginSnapshot`.
+
+**Why:** Postgres gives every statement its own snapshot by default (`READ COMMITTED`), so a write
+between two reads could show a total that disagrees with the rows, or a header that disagrees with
+the timeline. A read-only transaction at this level cannot fail with a serialization error, so there
+is no retry logic. **Cost:** two extra round trips (`BEGIN`, `COMMIT`) and a trace span per call.
+**Checked:** stress tests run writers flat out while a reader checks that the answer is consistent;
+on the old code both fail within the first few reads (3 of 3 and 3 of 3 runs), on the new code both
+pass over 1,500 reads each. **Not covered:** the Stats page makes three separate HTTP requests,
+which no database transaction can span; fixing that would need a combined endpoint.
+

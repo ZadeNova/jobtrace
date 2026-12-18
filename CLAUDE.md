@@ -166,6 +166,8 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
 ## Code conventions
 
 - Every `internal/db` function takes a `context.Context` first and uses the `...Context` methods.
+- Reads that make up one answer (a total and its rows, a header and its timeline) run in one
+  `beginSnapshot` transaction, so they see the same data.
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`.
 - Handlers respond with `writeJSON` or `writeError`, and record failures with `logError`. They read
   a JSON body with `decodeJSON`, which requires `Content-Type: application/json`.

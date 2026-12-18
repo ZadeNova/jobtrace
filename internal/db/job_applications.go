@@ -43,6 +43,20 @@ type JobApplicationFilter struct {
 	AppliedBefore *time.Time
 }
 
+// beginSnapshot starts a read-only transaction that sees one consistent snapshot of the
+// database. Postgres normally gives every statement its own snapshot (READ COMMITTED), so two
+// reads that make up one answer could straddle a write, for example a total that no longer
+// matches the rows listed. At REPEATABLE READ every statement in the transaction sees the data
+// as it was when the first one ran. A read-only transaction cannot fail with a serialization
+// error, so callers need no retry.
+func beginSnapshot(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("beginning read transaction: %w", err)
+	}
+	return tx, nil
+}
+
 func CreateJobApplication(ctx context.Context, db *sql.DB, company, roleTitle string, notes *string) (JobApplication, error) {
 
 	tx, err := db.BeginTx(ctx, nil)
@@ -120,8 +134,16 @@ func ListJobApplications(ctx context.Context, db *sql.DB, filter JobApplicationF
 		where += fmt.Sprintf(" AND applied_at <= $%d", len(args))
 	}
 
+	// The count and the page must come from the same snapshot, or the total can disagree with
+	// the rows when something is written between the two queries.
+	tx, err := beginSnapshot(ctx, db)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer tx.Rollback()
+
 	var total int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM job_application_summary`+where, args...).Scan(&total); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM job_application_summary`+where, args...).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("counting job applications: %w", err)
 	}
 
@@ -131,7 +153,7 @@ func ListJobApplications(ctx context.Context, db *sql.DB, filter JobApplicationF
 		FROM job_application_summary` + where +
 		fmt.Sprintf(" ORDER BY applied_at DESC, id DESC LIMIT $%d OFFSET $%d", len(args)-1, len(args))
 
-	rows, err := db.QueryContext(ctx, query, args...)
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("querying job applications: %w", err)
 	}
@@ -148,6 +170,11 @@ func ListJobApplications(ctx context.Context, db *sql.DB, filter JobApplicationF
 	if err := rows.Err(); err != nil {
 		return nil, 0, fmt.Errorf("iterating job applications: %w", err)
 	}
+	rows.Close()
+
+	if err := tx.Commit(); err != nil {
+		return nil, 0, fmt.Errorf("committing read transaction: %w", err)
+	}
 
 	return apps, total, nil
 }
@@ -155,7 +182,14 @@ func ListJobApplications(ctx context.Context, db *sql.DB, filter JobApplicationF
 func GetJobApplication(ctx context.Context, db *sql.DB, id int64) (JobApplicationDetail, error) {
 	var detail JobApplicationDetail
 
-	err := db.QueryRowContext(ctx,
+	// The header (current status) and the timeline must describe the same moment.
+	tx, err := beginSnapshot(ctx, db)
+	if err != nil {
+		return JobApplicationDetail{}, err
+	}
+	defer tx.Rollback()
+
+	err = tx.QueryRowContext(ctx,
 		`SELECT id, company, role_title, applied_at, notes, current_status, current_round, status_updated_at
 		 FROM job_application_summary WHERE id = $1`, id,
 	).Scan(&detail.ID, &detail.Company, &detail.RoleTitle, &detail.AppliedAt, &detail.Notes, &detail.CurrentStatus, &detail.CurrentRound, &detail.StatusUpdatedAt)
@@ -163,7 +197,7 @@ func GetJobApplication(ctx context.Context, db *sql.DB, id int64) (JobApplicatio
 		return JobApplicationDetail{}, fmt.Errorf("querying job application: %w", err)
 	}
 
-	rows, err := db.QueryContext(ctx,
+	rows, err := tx.QueryContext(ctx,
 		`SELECT id, job_application_id, status, round_number, occurred_at, notes
 		 FROM application_events WHERE job_application_id = $1 ORDER BY occurred_at, id`, id,
 	)
@@ -182,6 +216,11 @@ func GetJobApplication(ctx context.Context, db *sql.DB, id int64) (JobApplicatio
 	}
 	if err := rows.Err(); err != nil {
 		return JobApplicationDetail{}, fmt.Errorf("iterating application events: %w", err)
+	}
+	rows.Close()
+
+	if err := tx.Commit(); err != nil {
+		return JobApplicationDetail{}, fmt.Errorf("committing read transaction: %w", err)
 	}
 
 	detail.Events = events
