@@ -27,17 +27,18 @@ so the tool has something visual/usable beyond curl.
   Loaded lazily the first time the Stats page opens, never on other pages. The full bundle is
   the only one verified to contain Sankey (4.5 MB, 1.3 MB gzipped), and Go's file server does
   not compress, so it stays on the CDN and off the Pi. Consequence: the Stats chart needs the
-  client to have internet access. (Newest Plotly on cdnjs is 4.1.1; upgrading means
-  re-testing the Sankey.) SRI: `sha384-TAqBiqItCr14J//ULLD26bSQ8Z6uPnlisSwkvWaqP8SCSiDkgR8jNknuAv8uxSOT`.
+  client to have internet access. (Newest Plotly on cdnjs, checked 2026-12-18, is 4.3.1;
+  moving there is a major jump, tracked as DEP4 in `TODO_FIXES.MD`, and means re-testing the
+  Sankey.) SRI: `sha384-TAqBiqItCr14J//ULLD26bSQ8Z6uPnlisSwkvWaqP8SCSiDkgR8jNknuAv8uxSOT`.
 - **No htmx.** Alpine plus `fetch()` against the existing JSON API. htmx expects HTML
   fragments from the server; adopting it would mean a second, HTML-rendering API surface in Go.
 - **No Node, no npm, no build step of any kind.** This is a hard constraint, not a
   preference — do not introduce a bundler, TypeScript compiler, or any tool that requires
   `node_modules`.
 - No CSS framework (no Tailwind). Hand-written CSS following the token system in `design.md`.
-- Every pinned version must be checked to resolve (Plotly `2.35.2` does not exist on cdnjs;
-  `2.35.0` does). Self-hosted vendor files and fonts are plain files under `web/static/`, so
-  there is still no build step.
+- Every pinned version must be checked to resolve (request the URL and expect a 200;
+  Plotly `2.35.0` does resolve). Self-hosted vendor files and fonts are plain files under
+  `web/static/`, so there is still no build step.
 
 ## Architecture
 
@@ -194,7 +195,8 @@ Answers "what is happening with my job search right now?" using existing endpoin
 
 - **Cycles.** The backend allows events in any order (e.g. `rejected` then `interviewing`),
   which can produce cyclic flow edges. Plotly's Sankey may handle cycles badly. The demo data has
-  none, so this is still unverified; test with such data before relying on the chart.
+  none, so this is still unverified; test with such data before relying on the chart. Whether to
+  restrict the order of statuses at all is API10 in `TODO_FIXES.MD`.
 
 - Every `internal/db` function now takes a `context.Context` first (done for M3 checkpoint 3),
   so new ones should too. The handlers pass `r.Context()`.

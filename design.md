@@ -187,7 +187,7 @@ Layout:
 **Charts (Plotly)**
 - Plotly cannot read CSS variables. Read the resolved token values with `getComputedStyle(document.documentElement)` when rendering and re-render when the theme changes.
 - Transparent paper and plot background, font family `--font-sans`, text colour `--text`, gridlines `--border`, `displaylogo: false`, `responsive: true`.
-- **Sankey only:** Plotly draws the Sankey and nothing else; the status breakdown is plain HTML (Status bars). Pin Plotly to `2.35.0` (`2.35.2` does not exist on cdnjs; verify any pin resolves before relying on it).
+- **Sankey only:** Plotly draws the Sankey and nothing else; the status breakdown is plain HTML (Status bars). Pin Plotly to `2.35.0` (verify any pin resolves before relying on it).
 - Node colour = the stage's `--status-*` token; all interview rounds (`interviewing_round_N`) use `--status-interviewing`, and `no_update_yet` uses `--status-applied`. Node thickness 14, padding 16, no node outline. Labels are 15px at weight 500 in `--text`, with a text-shadow halo in `--bg` (the same colour stacked three times at 3px blur) because they sit on translucent ribbons and would otherwise lose contrast wherever ribbons cross. Height 440px (520px under 640px wide).
 - **Links are coloured by their destination node** at 35% alpha, so bands leaving the same node stay distinguishable and overlapping flows stay legible.
 - Hover shows counts: a node shows its label and "N applications" on a second line; a link shows "<from> → <to>" and "N applications". Stage labels are formatted for display (`interviewing_round_2` → "Interview 2", `no_update_yet` → "No update yet").

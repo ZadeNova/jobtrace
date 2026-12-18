@@ -60,6 +60,6 @@ marks the items suggested as blockers for the Pi.
 | QA4 | Low | Static analysis warnings and repeated code | Harder to maintain |
 | QA5 | Low | **Done.** Add `.gitattributes` with LF line endings | Windows, WSL and Linux disagree about the files |
 | QA6 | Low | **Done.** Ignore `RESUME_BULLETS.md` | `git add .` would publish personal notes |
-| DOC1 | Low | README says there is no concurrency | It's false |
-| DOC2 | Low | Outdated notes (Plotly version, Sankey loops, out-of-scope list in `CLAUDE.md`) | Docs should match the code |
-| DOC3 | Low | `CLAUDE.md` implies OpenTelemetry feeds Prometheus | It only does traces; matters for resume wording |
+| DOC1 | Low | **Done.** README says there is no concurrency | It's false |
+| DOC2 | Low | **Done.** Outdated notes (Plotly version, Sankey loops, out-of-scope list in `CLAUDE.md`) | Docs should match the code |
+| DOC3 | Low | **Done** (already corrected in the `CLAUDE.md` rewrite; no other doc repeats it). `CLAUDE.md` implies OpenTelemetry feeds Prometheus | It only does traces; matters for resume wording |
