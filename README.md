@@ -11,9 +11,11 @@ withdrawn, ghosted), filter the list, and open a stats page with a Sankey diagra
 applications moved between stages.
 
 It has some downsides. It's a single-user app with no accounts, since doing multi-user
-properly would be overkill for something I'm building to learn. There's also no
-concurrency in it, and that's what Go is best at. And Postgres plus this much monitoring
-is more than one user needs, but that was the point.
+properly would be overkill for something I'm building to learn. Concurrency is light: Go
+serves every request in its own goroutine, so requests do run in parallel, but the one real
+shared-state problem is numbering an application's interview rounds, which a database row
+lock handles (a test sends 10 requests at once). And Postgres plus this much monitoring is
+more than one user needs, but that was the point.
 
 ## What's in it
 
