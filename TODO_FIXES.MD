@@ -44,7 +44,7 @@ marks the items suggested as blockers for the Pi.
 
 | ID | Severity | Item | Why it matters |
 |---|---|---|---|
-| UI1 | Medium | Chart drawing errors aren't caught | The page says "Loading" forever |
+| UI1 | Medium | **Done.** Chart drawing errors aren't caught | The page says "Loading" forever |
 | UI2 | Low | Long names and URLs don't wrap | The page scrolls sideways on phones |
 | UI3 | Low | Keyboard focus is lost after confirming a delete | Harder with a keyboard or screen reader |
 | UI4 | Low | Data doesn't load on older browsers | For example iOS Safari before 17.4 |

@@ -405,8 +405,8 @@
                 <div class="sankey" x-ref="sankey" x-show="chartStatus !== 'failed'"></div>
                 <p class="meta" x-show="chartStatus === 'pending'">Loading the chart…</p>
                 <p class="meta" x-show="chartStatus === 'failed'">
-                  Couldn’t load the chart library, so the flow is shown as a table only.
-                  <button class="btn btn-secondary btn-small" type="button" @click="chartStatus = 'pending'; draw()">Retry</button>
+                  Couldn’t draw the chart, so the flow is shown as a table only.
+                  <button class="btn btn-secondary btn-small" type="button" @click="retryChart()">Retry</button>
                 </p>
                 <details class="flow-table">
                   <summary>Show the flow as a table</summary>

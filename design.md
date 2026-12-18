@@ -192,6 +192,7 @@ Layout:
 - **Links are coloured by their destination node** at 35% alpha, so bands leaving the same node stay distinguishable and overlapping flows stay legible.
 - Hover shows counts: a node shows its label and "N applications" on a second line; a link shows "<from> → <to>" and "N applications". Stage labels are formatted for display (`interviewing_round_2` → "Interview 2", `no_update_yet` → "No update yet").
 - Label values directly (or in the tooltip); do not rely on colour or a legend alone.
+- **If the chart cannot be drawn** (the script did not load, or Plotly threw), the chart area is replaced by a `.meta` line, "Couldn’t draw the chart, so the flow is shown as a table only.", with a small secondary Retry button. The flow table below it carries the same data.
 
 ## 7. Interaction states
 

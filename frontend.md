@@ -193,8 +193,9 @@ Answers "what is happening with my job search right now?" using existing endpoin
   If the server refuses a delete (`409`, another tab added an event), its message is shown and the
   timeline refreshes.
 - **Stats.** Plotly is injected with the pinned URL and SRI hash the first time the page opens and
-  never on other pages. If the CDN is unreachable the chart area says so with a Retry, and the rest of
-  the page still works. The Sankey is drawn with the mode bar hidden; a "Show the flow as a table"
+  never on other pages. If the CDN is unreachable, or Plotly throws while drawing, the chart area says
+  "Couldn’t draw the chart, so the flow is shown as a table only" with a Retry, and the rest of the page
+  still works (an uncaught draw error used to leave "Loading the chart…" up forever). The Sankey is drawn with the mode bar hidden; a "Show the flow as a table"
   disclosure lists the same edges as text. The chart redraws when the theme changes (it resolves the
   CSS tokens at draw time) and is purged when the page is left.
 

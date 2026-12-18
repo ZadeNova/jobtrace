@@ -552,3 +552,16 @@ returned an empty page. The cap covers both.
 
 **Not changed:** the form fields have no `maxlength` yet (UI work), and leading and trailing spaces
 are still stored as typed (API3).
+
+## Frontend fixes (UI1 to UI5)
+
+### The Stats chart reports a failed draw
+
+`stats.js` wraps the Plotly draw in `try/catch`. On an error it logs to the console, purges the
+half-drawn chart and shows "Couldn’t draw the chart, so the flow is shown as a table only." with
+a Retry; the flow table below carries the same data.
+
+**Why:** only a failed script download used to be handled, so if Plotly loaded but threw (for
+example on odd data such as the cycles in API10) the page said "Loading the chart…" for ever.
+The message no longer blames the library because the two failures look the same to the user.
+

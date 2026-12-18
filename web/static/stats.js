@@ -168,24 +168,44 @@ export default () => ({
     // The user may have left the page or hit Retry while the script was downloading.
     if (!el.isConnected) return;
 
-    const colorOf = (stage) => cssVar(`--status-${stageStatus(stage)}`);
-    const { trace } = buildSankey(this.flow, colorOf);
-    const layout = {
-      margin: { l: 8, r: 8, t: 8, b: 8 },
-      paper_bgcolor: 'rgba(0, 0, 0, 0)',
-      plot_bgcolor: 'rgba(0, 0, 0, 0)',
-      // Labels sit on translucent ribbons, so they get a halo in the page background colour
-      // to stay legible whatever is behind them.
-      font: {
-        family: cssVar('--font-sans'),
-        size: 15,
-        weight: 500,
-        color: cssVar('--text'),
-        shadow: halo(cssVar('--bg')),
-      },
-    };
-    await Plotly.react(el, [trace], layout, { responsive: true, displaylogo: false, displayModeBar: false });
+    try {
+      const colorOf = (stage) => cssVar(`--status-${stageStatus(stage)}`);
+      const { trace } = buildSankey(this.flow, colorOf);
+      const layout = {
+        margin: { l: 8, r: 8, t: 8, b: 8 },
+        paper_bgcolor: 'rgba(0, 0, 0, 0)',
+        plot_bgcolor: 'rgba(0, 0, 0, 0)',
+        // Labels sit on translucent ribbons, so they get a halo in the page background colour
+        // to stay legible whatever is behind them.
+        font: {
+          family: cssVar('--font-sans'),
+          size: 15,
+          weight: 500,
+          color: cssVar('--text'),
+          shadow: halo(cssVar('--bg')),
+        },
+      };
+      await Plotly.react(el, [trace], layout, { responsive: true, displaylogo: false, displayModeBar: false });
+    } catch (err) {
+      // Plotly loaded but could not draw this data. Without this the page would say
+      // "Loading the chart…" forever. The flow table below the chart still works.
+      console.error('Sankey could not be drawn', err);
+      try {
+        Plotly.purge(el); // drop whatever half-drawn state the failure left behind
+      } catch {
+        // Nothing useful to do if even the clean-up fails.
+      }
+      this.chartStatus = 'failed';
+      return;
+    }
     this.chartEl = el;
     this.chartStatus = 'drawn';
+  },
+
+  // Retry button: show the chart area again first, so Plotly never draws into a hidden element.
+  async retryChart() {
+    this.chartStatus = 'pending';
+    await this.$nextTick();
+    this.draw();
   },
 });
