@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -78,6 +79,16 @@ func CreateJobApplication(ctx context.Context, db *sql.DB, company, roleTitle st
 
 }
 
+// likeEscaper puts a backslash in front of the three characters LIKE treats specially.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// containsPattern turns text typed into a search box into a LIKE pattern that finds it anywhere
+// in a column. The text is data, not a pattern, so % and _ (and the backslash that escapes them)
+// have to match only themselves; the query says so with ESCAPE.
+func containsPattern(text string) string {
+	return "%" + likeEscaper.Replace(text) + "%"
+}
+
 func ListJobApplications(ctx context.Context, db *sql.DB, filter JobApplicationFilter, page, pageSize int) ([]JobApplicationSummary, int, error) {
 
 	where := " WHERE 1=1"
@@ -90,13 +101,13 @@ func ListJobApplications(ctx context.Context, db *sql.DB, filter JobApplicationF
 	}
 
 	if filter.Company != nil {
-		args = append(args, "%"+*filter.Company+"%")
-		where += fmt.Sprintf(" AND company ILIKE $%d", len(args))
+		args = append(args, containsPattern(*filter.Company))
+		where += fmt.Sprintf(` AND company ILIKE $%d ESCAPE '\'`, len(args))
 	}
 
 	if filter.RoleTitle != nil {
-		args = append(args, "%"+*filter.RoleTitle+"%")
-		where += fmt.Sprintf(" AND role_title ILIKE $%d", len(args))
+		args = append(args, containsPattern(*filter.RoleTitle))
+		where += fmt.Sprintf(` AND role_title ILIKE $%d ESCAPE '\'`, len(args))
 	}
 
 	if filter.AppliedAfter != nil {

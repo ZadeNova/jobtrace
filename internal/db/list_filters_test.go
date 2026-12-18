@@ -110,3 +110,42 @@ func TestListJobApplications_Filters(t *testing.T) {
 		})
 	}
 }
+
+// A search is text to find, not a pattern: % and _ (and the \ that escapes them) must match
+// only themselves. Without that, searching "100%" also finds "1000", and "%" finds everything.
+func TestListJobApplications_SearchTextIsNotAPattern(t *testing.T) {
+	newTestApplication(t, `WildCo 100% Fund`, "Role")
+	newTestApplication(t, `WildCo 1000 Fund`, "Role")
+	newTestApplication(t, `WildCo a_b`, "Role")
+	newTestApplication(t, `WildCo axb`, "Role")
+	newTestApplication(t, `WildCo back\slash`, "Role")
+	newTestApplication(t, `WildCo backslash`, "Role")
+	newTestApplication(t, `WildCo Plain`, `50%_off\ Role`)
+	newTestApplication(t, `WildCo Other`, "50xxoff Role")
+
+	tests := []struct {
+		name   string
+		filter JobApplicationFilter
+		want   []string
+	}{
+		{"percent is literal", JobApplicationFilter{Company: ptr("WildCo 100%")}, []string{"WildCo 100% Fund"}},
+		{"a lone percent finds only names that contain one", JobApplicationFilter{Company: ptr("%")}, []string{"WildCo 100% Fund"}},
+		{"underscore is literal", JobApplicationFilter{Company: ptr("WildCo a_b")}, []string{"WildCo a_b"}},
+		{"backslash is literal", JobApplicationFilter{Company: ptr(`back\slash`)}, []string{`WildCo back\slash`}},
+		{"role title is escaped too", JobApplicationFilter{Company: ptr("WildCo"), RoleTitle: ptr(`50%_off\`)}, []string{"WildCo Plain"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			apps, total, err := ListJobApplications(t.Context(), testDB, tt.filter, 1, 100)
+			if err != nil {
+				t.Fatalf("ListJobApplications returned error: %v", err)
+			}
+			if got := companies(apps); !slices.Equal(got, tt.want) {
+				t.Errorf("companies = %v, want %v", got, tt.want)
+			}
+			if total != len(tt.want) {
+				t.Errorf("total = %d, want %d", total, len(tt.want))
+			}
+		})
+	}
+}
