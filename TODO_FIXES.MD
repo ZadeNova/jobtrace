@@ -55,7 +55,7 @@ marks the items suggested as blockers for the Pi.
 | ID | Severity | Item | Why it matters |
 |---|---|---|---|
 | QA1 | Low | Missing tests (handlers, filters, migrations, frontend) | Changes can break things unnoticed |
-| QA2 | Low | Fragile test setup (shared database, hardcoded host) | Flaky or machine-dependent results |
+| QA2 | Low | **Done.** Fragile test setup (shared database, hardcoded host) | Flaky or machine-dependent results |
 | QA3 | Low | **Done.** CI has no vulnerability scan, static analysis or image build | DEP1 went unnoticed |
 | QA4 | Low | Static analysis warnings and repeated code (the two `staticcheck` warnings are fixed; repeated code is still open) | Harder to maintain |
 | QA5 | Low | **Done.** Add `.gitattributes` with LF line endings | Windows, WSL and Linux disagree about the files |

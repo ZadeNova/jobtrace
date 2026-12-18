@@ -44,6 +44,12 @@ func TestMain(m *testing.M) {
 		log.Fatalf("failed to run migrations on test db: %v", err)
 	}
 
+	// Start from empty tables, so rows an earlier run left behind (it crashed before its
+	// cleanup ran) cannot affect this one. Events go with their applications (ON DELETE CASCADE).
+	if _, err := testDB.Exec(`DELETE FROM job_applications`); err != nil {
+		log.Fatalf("failed to clear test db: %v", err)
+	}
+
 	code := m.Run()
 
 	testDB.Close()

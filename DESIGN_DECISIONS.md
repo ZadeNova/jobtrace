@@ -468,3 +468,18 @@ failed with a confusing message instead of the real error). `govulncheck` found 
 **Not verified:** the workflow itself has not run on GitHub yet; the commands were run locally
 (staticcheck, govulncheck including the exit-code 3 case on Go 1.26.6, `docker build`, and the tests).
 Action pins are updated by hand (there is no Dependabot).
+
+### Test setup: configurable host, clean start, still one shared database
+
+**Host:** both `TestMain` functions forced `localhost`, so the tests could not reach a database in
+another container or on another machine (the Kubernetes work needs that). `TEST_POSTGRES_HOST`
+overrides it; unset, it is still `localhost`, so local runs are unchanged.
+
+**Clean start:** each package deletes every application (events go with them, `ON DELETE CASCADE`)
+before its tests run. Rows from an earlier run that crashed before its cleanup can no longer pile up,
+and new tests can assume empty tables, which an exact-value test of the funnel rates needs.
+
+**What was not changed:** the two packages still share `jobtrace_test`, so `-p 1` stays. The existing
+tests already cope with shared data (before/after deltas, unique company names), so the clean start is
+not what makes them pass. A database per package would remove `-p 1`, but it changes `TestMain`, CI
+and the README to save about a second, so it was left out (KISS).
