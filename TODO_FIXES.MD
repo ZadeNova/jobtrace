@@ -54,7 +54,7 @@ marks the items suggested as blockers for the Pi.
 
 | ID | Severity | Item | Why it matters |
 |---|---|---|---|
-| QA1 | Low | Missing tests (handlers, filters, migrations, frontend) | Changes can break things unnoticed |
+| QA1 | Low | **Done** for handlers, filters, funnel, migrations and probes (statement coverage 56% to 81%); frontend tests skipped on purpose (no Node). Missing tests (handlers, filters, migrations, frontend) | Changes can break things unnoticed |
 | QA2 | Low | **Done.** Fragile test setup (shared database, hardcoded host) | Flaky or machine-dependent results |
 | QA3 | Low | **Done.** CI has no vulnerability scan, static analysis or image build | DEP1 went unnoticed |
 | QA4 | Low | Static analysis warnings and repeated code (the two `staticcheck` warnings are fixed; repeated code is still open) | Harder to maintain |

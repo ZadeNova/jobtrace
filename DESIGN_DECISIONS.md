@@ -483,3 +483,33 @@ and new tests can assume empty tables, which an exact-value test of the funnel r
 tests already cope with shared data (before/after deltas, unique company names), so the clean start is
 not what makes them pass. A database per package would remove `-p 1`, but it changes `TestMain`, CI
 and the README to save about a second, so it was left out (KISS).
+
+### Test coverage: what was added, and what was left out
+
+Statement coverage was 56% (`go test -coverpkg=./internal/...,./cmd/... -coverprofile`); it is about
+81% now. Go measures statements only, not branches, so the uncovered lines were also read by hand.
+
+**Added:**
+- Handlers: get, update and delete one application, the funnel and flow endpoints, every list query
+  parameter (each one has to reach its filter, and bad values get a 400), and one table that gives every
+  handler a failing database and expects a JSON 500 that does not leak the cause. A second table checks
+  that an id that is not a number gets a 400 before any query runs.
+- Database: every list filter (case-insensitive substring, status, date bounds including the day itself,
+  AND between filters, an empty result is `[]` and not null) and exact funnel numbers, including the
+  zero-division guards and an application with two interview rounds counting once.
+- Migrations: all migrations up, every down migration one by one, nothing left behind (no table, view or
+  function), then all up again, in a database of its own (`jobtrace_migrate_test`) so the shared test
+  database is not touched.
+- Probes: `/healthz` answers without the database, `/readyz` is 200 with it and 503 without it.
+
+**Each new test was checked by breaking the code it covers** (for example `ILIKE` to `LIKE`, `<=` to
+`<`, a forgotten `DROP FUNCTION`) and confirming the test fails.
+
+**Left out on purpose:**
+- Frontend tests: the realistic tools (Jest, Playwright) need Node, which the project forbids. The
+  alternative is a manual checklist.
+- `main()` and `telemetry.Init`: wiring, which the Kubernetes work will exercise anyway.
+- The error branches of `RunMigrations` and the transaction errors inside the create functions.
+
+**Not changed, and noticed on the way:** the three `TestMain`-style database setups (db, handler, and
+the probe test) repeat about fifteen lines; that is QA4 (repeated code).
