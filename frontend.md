@@ -46,7 +46,8 @@ so the tool has something visual/usable beyond curl.
   **same Go binary and port** as the API — `http.FileServer` over `web/static/` for `/`,
   API handlers under `/api`. Same origin, so `fetch()` calls need no CORS config. Static
   responses carry `Cache-Control: no-cache`, and an unknown `/api/...` path returns a JSON
-  404 (not the file server's plain text). The Dockerfile copies `web/` into the image.
+  404 whatever the method (not the file server's plain text, and not a 405). A real route used with the
+  wrong method still gets 405. The Dockerfile copies `web/` into the image.
 - All data operations go through **existing JSON API endpoints** via `fetch()`.
   Check `internal/handler/` for the actual current route names/shapes rather than
   assuming — don't invent endpoint paths. The API lives under `/api`; `/healthz`,
@@ -156,10 +157,16 @@ Answers "what is happening with my job search right now?" using existing endpoin
   for statuses that have at least one application. Consistent with `/api/stats/summary` and
   `/api/stats/flow`; the frontend does no counting.
 - **The list is paginated server-side** (built): `page` (default 1)
-  and `page_size` (default 20, capped at 100), combined with the existing filters, sorted by
+  (1 to 1,000,000; above that is a 400) and `page_size` (default 20, capped at 100), combined with
+  the existing filters, sorted by
   `applied_at DESC, id DESC`. The response becomes an envelope `{items, total, page, page_size}`
   (`total` respects the filters), which changes the current bare-array shape. The UI uses
   a fixed page size of 20 with previous/next controls and no page-size selector.
+- **The API limits text** (a 400 whose message names the field): `company` and `role_title` 200
+  characters, `notes` 10,000 (on an application or an event), counted in characters. A NUL character or
+  bytes that are not valid UTF-8 are refused too, in the search parameters as well. The form fields do
+  not set `maxlength` yet, so an over-long value comes back as that 400.
+- **Search text is not a pattern:** `%`, `_` and `\` in `company` and `role_title` match themselves.
 
 - **All dates display in Asia/Singapore (SGT).** Single-user app, so the timezone is a
   constant, not the browser's: one `formatDate` / `formatDateTime` helper built on

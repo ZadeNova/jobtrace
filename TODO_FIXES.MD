@@ -30,12 +30,12 @@ marks the items suggested as blockers for the Pi.
 | ID | Severity | Item | Why it matters |
 |---|---|---|---|
 | API1 | Medium | Allow setting application and event dates (a design change) | Past applications and interviews can't be recorded |
-| API2 | Low | Huge page numbers and NUL characters cause a 500; no length limits | Bad input should get a clear 400 |
+| API2 | Low | **Done.** Huge page numbers and NUL characters cause a 500; no length limits | Bad input should get a clear 400 |
 | API3 | Low | Unknown JSON fields are ignored; text isn't trimmed | A typo looks like a successful update |
-| API4 | Low | Escape `%` and `_` in search | They act as wildcards |
-| API5 | Low | POST to an unknown path returns 405 | It should be a JSON 404 |
+| API4 | Low | **Done.** Escape `%` and `_` in search | They act as wildcards |
+| API5 | Low | **Done.** POST to an unknown path returns 405 | It should be a JSON 404 |
 | API6 | Low | Related reads aren't in one transaction | Totals and rows can disagree |
-| API7 | Low | Offer rate of interviews can exceed 100% | Offers without an interview are counted |
+| API7 | Low | **Done.** Offer rate of interviews can exceed 100% | Offers without an interview are counted |
 | API8 | Low | Database allows a missing round number or empty company | Manual edits can break the flow chart |
 | API9 | Low | `PATCH` can't set `notes` back to null (usually not worth fixing) | A missing value and `null` both mean "leave unchanged" |
 | API10 | Low | No rules on status order; decide whether to add any | Any status can follow any other, which gives odd data and loops in the Sankey |

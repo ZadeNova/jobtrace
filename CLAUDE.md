@@ -169,6 +169,8 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`.
 - Handlers respond with `writeJSON` or `writeError`, and record failures with `logError`. They read
   a JSON body with `decodeJSON`, which requires `Content-Type: application/json`.
+- Text from the caller goes through `firstTextProblem` (NUL, invalid UTF-8, length limits) before it
+  reaches a query, and search text through `containsPattern`, so `%` and `_` match only themselves.
 - The database connection string comes from `Config.DSN()`; never build one with `Sprintf`.
 - Secrets live only in the gitignored `.env`. Compose reads required ones as `${VAR:?message}`, so a
   missing value stops it instead of falling back to a default.

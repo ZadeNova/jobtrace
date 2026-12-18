@@ -513,3 +513,42 @@ Statement coverage was 56% (`go test -coverpkg=./internal/...,./cmd/... -coverpr
 
 **Not changed, and noticed on the way:** the three `TestMain`-style database setups (db, handler, and
 the probe test) repeat about fifteen lines; that is QA4 (repeated code).
+
+### Small API fixes: search text, offer rate, unknown paths, input limits
+
+**Search text is data, not a pattern (API4).** The company and role filters wrapped the typed text in
+`%...%` and used `ILIKE`, so `%` and `_` acted as wildcards and `\` as an escape: `100%` also found
+`1000`, a lone `%` found everything, and `back\slash` found `backslash`. The text is now escaped
+(`containsPattern`) and the query says `ESCAPE '\'`. It was never an injection (the value was always
+a parameter), only a search that matched too much.
+
+**Offer rate of interviews (API7).** It divided "applications with an offer" by "applications with an
+interview", so offers that skipped the interview (a direct hire) pushed it past 100%. The numerator is
+now applications that have both an interview and an offer. `offered` (the count shown on the Overview
+page) and `offer_rate_of_total` still count every offer. So with 3 offers and 2 interviewed applications,
+one of them offered, the page shows 3 offers and a 50% offer rate of interviews.
+
+**Unknown API paths (API5).** The frontend is registered as `GET /`, which matches every path, so
+the router answered `POST /api/typo` with a plain-text 405: it believed the path existed and only the
+method was wrong. `handler.APINotFound` wraps the router: for an `/api/` path it asks whether any real
+API route exists for that path under any method. If not, it answers a JSON 404; if so, the router's 405
+(with its Allow header) stands. Paths outside `/api/` stay 405, which is right for static files. Simpler
+option rejected: a catch-all `/api/` route for every method, which would also turn a wrong method on a real
+route into a 404. The wrapper hands the router the caller's own request, because the router records the
+matched route on it and logging, metrics and tracing read it afterwards. Unmatched requests have an empty
+`route` label in the metrics, as the 405s did before.
+
+**Input limits (API2).** Postgres cannot store a NUL character or bytes that are not UTF-8, so those came
+back as a 500; the largest page number overflowed `page * page_size` into a negative OFFSET (another
+500); and text had no length limit beyond the 1 MiB body. Now: `company` and `role_title` 200
+characters, `notes` 10,000 (applications and events), `page` 1 to 1,000,000, all a 400 whose message
+names the field. Limits count characters, not bytes. The search parameters get the same checks. A
+`page_size` above 100 is still capped silently, as before. Chosen as generous for a single user, to
+refuse mistakes and abuse rather than shape the data; a limit is one constant in
+`internal/handler/input_checks.go`.
+
+**Found while checking:** only the very largest page number overflowed; others such as 92233720368547758
+returned an empty page. The cap covers both.
+
+**Not changed:** the form fields have no `maxlength` yet (UI work), and leading and trailing spaces
+are still stored as typed (API3).
