@@ -14,6 +14,9 @@ import (
 
 var testDB *sql.DB
 
+// testDSN connects to the test database; the migration test derives another database from it.
+var testDSN string
+
 // New Test function to apply migrations to the test database.
 // This is done to ensure that both the database and test databasee sync.
 func TestMain(m *testing.M) {
@@ -32,6 +35,7 @@ func TestMain(m *testing.M) {
 	}
 	cfg.PostgresDB = "jobtrace_test"
 	dsn := cfg.DSN()
+	testDSN = dsn
 
 	testDB, err = sql.Open("postgres", dsn)
 	if err != nil {
