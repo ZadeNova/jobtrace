@@ -27,16 +27,18 @@ not feature breadth.
 - Docker and Docker Compose
 - GitHub Actions CI: format, build, vet, `staticcheck`, `govulncheck` (warns only), tests with the
   race detector, and an image build
-- Planned: Kubernetes (distribution not yet chosen) and a fuller CI pipeline
+- Planned: Kubernetes (k3s) and a fuller CI pipeline
 
 ## Current phase
 
 M0 to M3 (server, CRUD, search and stats, observability) and the frontend are done.
 
-1. Fix most of the bugs from the 2026-12-17 review.
-2. Review the codebase again.
-3. Fix what that review finds.
-4. Then deploy, or do the enhancements first (Kubernetes, CI pipeline, other infra and SWE work).
+The bugs from the 2026-12-17 review and the follow-up reviews are fixed.
+
+1. Deploy to the Pi with Docker Compose: CI publishes the image, a script on the Pi deploys it.
+2. Show JobTrace's metrics, logs and traces in the Pi's existing Grafana (done together with 1).
+3. Kubernetes (k3s), for learning: practise on the PC first, then see whether the Pi can run it.
+   Choices made in 1 and 2 should not get in its way.
 
 Open issues are tracked in `code_review_fixes.md` (security, reliability, order of work) and
 `TODO_FIXES.MD` (everything else). The synthetic load generator is optional.
