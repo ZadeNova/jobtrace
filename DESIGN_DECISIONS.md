@@ -705,7 +705,9 @@ refused as typos. The view, `DeleteApplicationEvent`, the detail timeline and th
 
 **Checked:** mutation checks (future dates allowed, backwards dates allowed, applied date not moving
 the first event, applied date allowed past the second event, first event ignoring the chosen date, 409
-turned into 400) each fail the intended tests. **Not covered:** a real dev database.
+turned into 400) each fail the intended tests. The row lock that stops an event being added between
+the update's date check and its write has its own test, which fails without the lock (added after the
+third review). **Not covered:** a real dev database.
 
 **In the page:** an "Applied on" input on the add and edit forms and a "Date" input on the add-update
 form. The whole flow was driven in headless Chrome against a built image and a throwaway Postgres. **Not

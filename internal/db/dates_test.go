@@ -233,3 +233,67 @@ func TestUpdateJobApplication_WithoutADateLeavesItAlone(t *testing.T) {
 		t.Errorf("first event = %v, want it unchanged", ev[0])
 	}
 }
+
+// UpdateJobApplication checks the new date against the second event and then writes. Without its
+// row lock, an event added between the two is not seen and the history ends up out of order. The
+// other writer is played by a transaction here, so the two overlap the same way on every run.
+func TestUpdateJobApplication_WaitsForAnEventBeingAdded(t *testing.T) {
+	app := newDatedApplication(t, "Lock Order Co", jan5)
+
+	// Stands in for CreateApplicationEvent: it holds the application's row lock and has inserted
+	// an event that no other transaction can see yet.
+	tx, err := testDB.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("BeginTx returned error: %v", err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, app.ID); err != nil {
+		t.Fatalf("locking the application: %v", err)
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO application_events (job_application_id, status, occurred_at) VALUES ($1, 'rejected', $2)`,
+		app.ID, jan9,
+	); err != nil {
+		t.Fatalf("inserting the event: %v", err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := UpdateJobApplication(t.Context(), testDB, app.ID, nil, nil, nil, jan12)
+		done <- err
+	}()
+	waitForLockWait(t, done)
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("Commit returned error: %v", err)
+	}
+
+	// Having waited, the update sees the event of 9 January and cannot move "applied" past it.
+	var order *DateOrderError
+	if err := <-done; !errors.As(err, &order) {
+		t.Fatalf("UpdateJobApplication returned %v, want a DateOrderError", err)
+	}
+}
+
+// waitForLockWait returns once a query in the test database is waiting for a lock, and fails the
+// test if the call reporting on done finishes without ever waiting.
+func waitForLockWait(t *testing.T, done <-chan error) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var waiting int
+		if err := testDB.QueryRow(
+			`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+		).Scan(&waiting); err != nil {
+			t.Fatalf("reading pg_stat_activity: %v", err)
+		}
+		if waiting > 0 {
+			return
+		}
+		select {
+		case err := <-done:
+			t.Fatalf("the update finished without waiting for the lock: %v", err)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	t.Fatal("no query waited for a lock within 5s")
+}
