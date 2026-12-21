@@ -80,8 +80,7 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 				return
 			}
 
-			logError(r, "create_application_event_handler failed", err)
-			writeError(w, http.StatusInternalServerError, "failed to create application event")
+			serverError(w, r, "create_application_event_handler failed", "failed to create application event", err)
 			return
 		}
 
@@ -116,8 +115,7 @@ func DeleteApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 				return
 			}
 
-			logError(r, "delete_application_event_handler failed", err)
-			writeError(w, http.StatusInternalServerError, "failed to delete application event")
+			serverError(w, r, "delete_application_event_handler failed", "failed to delete application event", err)
 			return
 		}
 

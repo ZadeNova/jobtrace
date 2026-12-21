@@ -59,7 +59,7 @@ func errorMessage(t *testing.T, rec *httptest.ResponseRecorder) string {
 // A database failure must come out as a JSON 500 that does not leak the cause. Each handler
 // has its own 500 branch, so each one is tried.
 func TestHandlersAnswer500WhenTheDatabaseFails(t *testing.T) {
-	// logError writes the failure to the default logger; keep the expected ones out of the output.
+	// serverError writes the failure to the default logger; keep the expected ones out of the output.
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })

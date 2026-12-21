@@ -12,8 +12,7 @@ func GetFunnelSummaryHandler(db *sql.DB) http.HandlerFunc {
 		summary, err := jobtracedb.GetFunnelSummary(r.Context(), db)
 
 		if err != nil {
-			logError(r, "get_funnel_summary_handler failed", err)
-			writeError(w, http.StatusInternalServerError, "failed to get funnel summary")
+			serverError(w, r, "get_funnel_summary_handler failed", "failed to get funnel summary", err)
 			return
 		}
 
@@ -25,8 +24,7 @@ func GetApplicationFlowHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		edges, err := jobtracedb.GetApplicationFlow(r.Context(), db)
 		if err != nil {
-			logError(r, "get_application_flow_handler failed", err)
-			writeError(w, http.StatusInternalServerError, "failed to get application flow")
+			serverError(w, r, "get_application_flow_handler failed", "failed to get application flow", err)
 			return
 		}
 
@@ -38,8 +36,7 @@ func GetStatusBreakdownHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		counts, err := jobtracedb.GetStatusBreakdown(r.Context(), db)
 		if err != nil {
-			logError(r, "get_status_breakdown_handler failed", err)
-			writeError(w, http.StatusInternalServerError, "failed to get status breakdown")
+			serverError(w, r, "get_status_breakdown_handler failed", "failed to get status breakdown", err)
 			return
 		}
 

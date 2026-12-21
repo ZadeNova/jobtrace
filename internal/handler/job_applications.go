@@ -64,8 +64,7 @@ func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 			if writeDateProblem(w, "applied_at", err) {
 				return
 			}
-			writeError(w, http.StatusInternalServerError, "creation of job application failed")
-			logError(r, "create_job_application_handler failed", err)
+			serverError(w, r, "create_job_application_handler failed", "creation of job application failed", err)
 			return
 
 		}
@@ -167,8 +166,7 @@ func ListJobApplicationsHandler(db *sql.DB) http.HandlerFunc {
 
 		apps, total, err := jobtracedb.ListJobApplications(r.Context(), db, filter, page, pageSize)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to list job applications")
-			logError(r, "list_job_applications_handler failed", err)
+			serverError(w, r, "list_job_applications_handler failed", "failed to list job applications", err)
 			return
 		}
 
@@ -203,8 +201,7 @@ func GetJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 				return
 			}
 
-			logError(r, "get_job_application_handler failed", err)
-			writeError(w, http.StatusInternalServerError, "failed to get job application")
+			serverError(w, r, "get_job_application_handler failed", "failed to get job application", err)
 			return
 		}
 
@@ -265,8 +262,7 @@ func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 				writeError(w, http.StatusNotFound, "job application not found")
 				return
 			}
-			logError(r, "update_job_application_handler failed", err)
-			writeError(w, http.StatusInternalServerError, "failed to update job application")
+			serverError(w, r, "update_job_application_handler failed", "failed to update job application", err)
 			return
 		}
 
@@ -291,8 +287,7 @@ func DeleteJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 				writeError(w, http.StatusNotFound, "job application not found")
 				return
 			}
-			logError(r, "delete_job_application_handler failed", err)
-			writeError(w, http.StatusInternalServerError, "failed to delete job application")
+			serverError(w, r, "delete_job_application_handler failed", "failed to delete job application", err)
 			return
 		}
 

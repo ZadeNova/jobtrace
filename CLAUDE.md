@@ -169,7 +169,8 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
 - Reads that make up one answer (a total and its rows, a header and its timeline) run in one
   `beginSnapshot` transaction, so they see the same data.
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`.
-- Handlers respond with `writeJSON` or `writeError`, and record failures with `logError`. They read
+- Handlers respond with `writeJSON` or `writeError`, and answer an unexpected failure with
+  `serverError`, which logs it and writes the 500 (499 if the client has gone). They read
   a JSON body with `decodeJSON`, which requires `Content-Type: application/json` and refuses keys the
   request does not take (a 400 naming the key).
 - `company` and `role_title` are trimmed with `trimField` in the handler before any check; `notes` is

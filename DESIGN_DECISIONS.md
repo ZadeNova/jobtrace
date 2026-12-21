@@ -191,9 +191,8 @@ parameter is not a compile error, so a missed conversion goes unnoticed: grep fo
 `\.(Query|QueryRow|Exec|Begin)\(` in `internal/db` after any change.
 
 **Side effect:** the cancelled query comes back as `pq: canceling statement due to user request
-(57014)`, not `context.Canceled`. The handler logs it at ERROR and answers 500, so a client that
-hangs up shows in the Recent errors panel and in the error rate. Not handled yet; the fix would
-check `r.Context().Err()` instead of matching the error text.
+(57014)`, not `context.Canceled`. `serverError` therefore checks `r.Context().Err()` instead of
+matching the error text, logs a cancelled request at info and answers 499 (OBS3).
 
 ### Traces: OTel SDK to Tempo 3.0 in monolithic mode, no Kafka
 
@@ -254,7 +253,7 @@ and Loki has the full history.
 ### Log lines get trace_id and span_id from a slog handler
 
 `telemetry.NewTraceHandler` wraps the JSON handler in `main.go` and adds `trace_id` and `span_id` to
-any record whose context carries a span. The request log and `logError` now use `InfoContext` and
+any record whose context carries a span. The request log and `serverError` (then `logError`) use `InfoContext` and
 `ErrorContext` so the handler sees the context. `Tracing` also puts the request ID on the span, so
 a trace can be found from the ID the UI shows on a 500. The IDs stay in the JSON body, not Loki
 labels, for the same cardinality reason as `request_id`; no Alloy change was needed.
@@ -330,8 +329,11 @@ earlier, and all 19 with an explicit window. Give a start and end when searching
   error object to a half-sent body under a 200 and counted it as a 200), so `Recover` logs and counts
   the panic and re-raises `http.ErrAbortHandler`, which cuts the connection: the client sees a failed
   response, usually none at all for a small body. Found in the second review.
-- **Cancelled requests** are logged at info, not error. They are still counted as 500 in
-  `http_requests_total`.
+- **Cancelled requests** are logged at info, not error, and answered with 499, nginx's code for
+  "client closed request". Nobody receives it; it is for `http_requests_total` and the logs, so that
+  closing a tab mid-load does not show in the dashboard's error rate (which counts 5xx) or mark the
+  trace's request span as failed. `serverError` picks between this and a logged 500, so the handlers
+  cannot log one thing and answer another. **Trade-off:** 499 is not a registered status code.
 - **Connection string:** `Config.DSN()` builds a `postgres://` URL with `net/url`. The old
   `key=value` string broke on a password with a space or quote (checked against a real Postgres).
 - **Non-root container:** `USER 10001:10001`. The app only reads `/migrations` and `/web` and

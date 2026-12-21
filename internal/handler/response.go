@@ -13,25 +13,33 @@ import (
 	"github.com/ZadeNova/jobtrace/internal/middleware"
 )
 
-// logError records a handler failure against the request's ID. The same ID goes out in the
-// X-Request-Id header and is shown to the user on a 500, so this is what makes that
-// reference findable in the logs.
+// statusClientClosedRequest is the code nginx uses for a request whose client hung up before the
+// answer was ready. It is not an official status, so net/http has no constant for it. Nobody
+// receives it: it exists so that the request metrics and logs do not count these as server errors.
+const statusClientClosedRequest = 499
+
+// serverError answers a request that failed for a reason that is not the caller's mistake, and
+// records why against the request's ID. The same ID goes out in the X-Request-Id header and is
+// shown to the user on a 500, so this is what makes that reference findable in the logs. logMsg
+// says where it failed; message is what the client is told, without the cause.
 //
-// A request whose client has gone away (closed the tab, navigated on) has a cancelled
-// context, and the database call fails with it. Nothing is broken, so that is logged at info
-// and not as an error, which would bury the failures that matter.
-func logError(r *http.Request, msg string, err error) {
+// A request whose client has gone away (closed the tab, navigated on) has a cancelled context,
+// and the database call fails with it. Nothing is broken, so that is a 499 logged at info, not a
+// 500 logged as an error, which would bury the failures that matter.
+func serverError(w http.ResponseWriter, r *http.Request, logMsg, message string, err error) {
 	if errors.Is(r.Context().Err(), context.Canceled) || errors.Is(err, context.Canceled) {
 		slog.InfoContext(r.Context(), "request cancelled by the client",
 			"request_id", middleware.RequestIDFromContext(r.Context()),
-			"handler", msg,
+			"handler", logMsg,
 		)
+		writeError(w, statusClientClosedRequest, "request cancelled by the client")
 		return
 	}
-	slog.ErrorContext(r.Context(), msg,
+	slog.ErrorContext(r.Context(), logMsg,
 		"request_id", middleware.RequestIDFromContext(r.Context()),
 		"error", err,
 	)
+	writeError(w, http.StatusInternalServerError, message)
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {

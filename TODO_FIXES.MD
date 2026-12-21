@@ -21,7 +21,7 @@ marks the items suggested as blockers for the Pi.
 |---|---|---|---|---|
 | OBS1 | Medium | **Done.** Recover and record panics | The worst failures don't reach the error panel or metrics | |
 | OBS2 | Medium | **Done.** Exclude Prometheus scrapes from dashboard panels | Error rate and latency are misleading | |
-| OBS3 | Medium | **Done** (log level only; the response is still counted as a 500). Don't log cancelled requests as errors | False errors hide real ones | |
+| OBS3 | Medium | **Done.** Don't log cancelled requests as errors, or count them as server errors (they are a 499) | False errors hide real ones | |
 | OBS4 | Low | **Done.** Collect only JobTrace's container logs | On the Pi it would also collect recall-dsa's and the monitoring logs | Yes |
 | OBS5 | Medium | **Done.** "Rate (per-route)" panel has a saved override hiding every real route | The panel shows none of the real traffic | |
 
