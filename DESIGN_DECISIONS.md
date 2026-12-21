@@ -465,8 +465,8 @@ turns every non-zero exit code into 1 and the warning branch would never match.
 capital letter, and `TestUpdateJobApplication` ignoring the error from the update (it would have
 failed with a confusing message instead of the real error). `govulncheck` found nothing.
 
-**Not verified:** the workflow itself has not run on GitHub yet; the commands were run locally
-(staticcheck, govulncheck including the exit-code 3 case on Go 1.26.6, `docker build`, and the tests).
+**First run on GitHub (2026-12-21):** both jobs passed, and the `govulncheck` step reported no
+vulnerabilities. The exit-code 3 (warning) case has only been run locally, on Go 1.26.6.
 Action pins are updated by hand (there is no Dependabot).
 
 ### Test setup: configurable host, clean start, still one shared database
