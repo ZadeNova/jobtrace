@@ -711,6 +711,11 @@ turned into 400) each fail the intended tests. **Not covered:** a real dev datab
 form. The whole flow was driven in headless Chrome against a built image and a throwaway Postgres. **Not
 covered:** a browser in another time zone (the page's "today" is computed for Singapore).
 
+**Past midnight:** the forms computed "today" once, so a tab left open overnight offered yesterday as
+the default and latest date, and an update could be logged a day early (found in the third review).
+They now recompute it when the user comes back to the page, and leave a date the user picked alone. A
+timer would also cover a tab that stays in front over midnight, which is rare enough to skip.
+
 ### Status order is not restricted (API10)
 
 Any status can follow any other. A rejection can be reversed, or an offer withdrawn then revived,

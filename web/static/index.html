@@ -245,7 +245,7 @@
                 </div>
                 <div class="field short">
                   <label for="field-applied_at">Applied on</label>
-                  <input type="date" id="field-applied_at" x-model="fields.applied_at" :max="today" required>
+                  <input type="date" id="field-applied_at" x-model="fields.applied_at" :max="today" required @input="dateChosen = true">
                 </div>
                 <div class="field">
                   <label for="field-notes">Notes <span class="meta">(optional)</span></label>
@@ -356,7 +356,7 @@
                     </div>
                     <div class="field short">
                       <label for="event-date">Date</label>
-                      <input type="date" id="event-date" x-model="form.occurred_at" :min="latestEventDate" :max="today" required>
+                      <input type="date" id="event-date" x-model="form.occurred_at" :min="latestEventDate" :max="today" required @input="dateChosen = true">
                     </div>
                     <div class="field">
                       <label for="event-notes">Notes <span class="meta">(optional)</span></label>

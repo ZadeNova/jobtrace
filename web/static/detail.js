@@ -1,6 +1,6 @@
 import { api, describeError, isAbort, latestRequest } from './api.js';
 import { isoDate } from './format.js';
-import { setPageTitle } from './page.js';
+import { onReturn, setPageTitle } from './page.js';
 
 // One application with its event timeline. status is one of: loading, ready, notfound, error.
 // confirming is null, 'application', or the id of the event whose delete is being confirmed.
@@ -13,15 +13,26 @@ export default (id) => ({
   actionError: null,
   form: { status: 'interviewing', occurred_at: isoDate(), notes: '' },
   today: isoDate(), // the newest date the API accepts, so the date input's max
+  dateChosen: false, // the user picked the date, so a new day must not change it
+  stopWatching: null,
   formError: null,
   request: latestRequest(),
 
   init() {
     this.load();
+    this.stopWatching = onReturn(() => this.refreshToday());
   },
 
   destroy() {
     this.request.cancel();
+    this.stopWatching?.();
+  },
+
+  // A page left open past midnight would otherwise still offer yesterday, as both the default
+  // date and the latest one allowed.
+  refreshToday() {
+    this.today = isoDate();
+    if (!this.dateChosen) this.form.occurred_at = this.today;
   },
 
   get heading() {
@@ -110,7 +121,8 @@ export default (id) => ({
         ...(notes && { notes }),
       });
       this.form.notes = '';
-      this.form.occurred_at = isoDate();
+      this.dateChosen = false;
+      this.refreshToday();
       await this.load({ quiet: true });
     } catch (err) {
       this.formError = describeError(err).message;

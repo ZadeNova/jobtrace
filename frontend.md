@@ -195,11 +195,14 @@ Answers "what is happening with my job search right now?" using existing endpoin
   the browser's: `formatDate` and `isoDate` in `format.js` are built on `Intl.DateTimeFormat` with
   `timeZone: 'Asia/Singapore'`. A date is serialised as midnight UTC, which is the same day in SGT.
   `isoDate()` is today in SGT as `YYYY-MM-DD`, the default and `max` of the date inputs (the API
-  refuses a date after its own today). Edit sends `applied_at` only if it was changed. Date inputs
+  refuses a date after its own today). Edit sends `applied_at` only if it was changed. Coming back
+  to the page (`visibilitychange` or window `focus`) refreshes the inputs' idea of today, and moves a
+  date the user has not picked to it, so a tab left open past midnight does not log yesterday. A tab
+  that stays in front with no focus change over midnight is not covered. Date inputs
   show the browser's locale format whatever the page's display format is.
 
 - **Built as native ES modules, no build step.** `app.js` (shell, theme, routing), `router.js`,
-  `api.js`, `format.js`, `page.js` (focus and title helpers), and one file per view:
+  `api.js`, `format.js`, `page.js` (focus, title and coming-back-to-the-page helpers), and one file per view:
   `overview.js`, `list.js`, `detail.js`, `form.js`, `stats.js`. `app.js` registers them with
   `Alpine.data(...)` on `alpine:init`; its module script comes before the deferred Alpine script.
   The markup for every view lives in `index.html` as an `x-if` block per route. API text is

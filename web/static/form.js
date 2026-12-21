@@ -1,6 +1,6 @@
 import { api, describeError, isAbort, latestRequest } from './api.js';
 import { isoDate } from './format.js';
-import { setPageTitle } from './page.js';
+import { onReturn, setPageTitle } from './page.js';
 
 // The add and edit form. id is null when adding. status is one of: loading, ready, notfound, error.
 // Required-field checks here only save a round trip; the server validates again and its
@@ -11,6 +11,8 @@ export default (id) => ({
   error: null,
   fields: { company: '', role_title: '', applied_at: isoDate(), notes: '' },
   today: isoDate(), // the newest date the API accepts, so the date input's max
+  dateChosen: false, // the user picked the date, so a new day must not change it
+  stopWatching: null,
   loadedAppliedAt: null, // what the server had, so an edit only sends the date if it changed
   errors: { company: '', role_title: '' },
   submitting: false,
@@ -19,10 +21,19 @@ export default (id) => ({
 
   init() {
     if (this.editing) this.load();
+    this.stopWatching = onReturn(() => this.refreshToday());
   },
 
   destroy() {
     this.request.cancel();
+    this.stopWatching?.();
+  },
+
+  // A page left open past midnight would otherwise still offer yesterday. When editing, the date
+  // is the stored one, so only the latest date allowed moves.
+  refreshToday() {
+    this.today = isoDate();
+    if (!this.editing && !this.dateChosen) this.fields.applied_at = this.today;
   },
 
   get heading() {
