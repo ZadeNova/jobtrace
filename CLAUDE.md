@@ -84,6 +84,7 @@ before touching frontend code, and update them in the same change as any fronten
 - `internal/middleware/` — request ID, logging, tracing, body limit, panic recovery, security headers.
 - `internal/telemetry/` — tracing setup and the log handler that adds trace IDs.
 - `internal/config/` — loads env vars into a typed struct once at startup.
+- `internal/testdb/` — how tests connect to their database. Imported by test files only.
 - `migrations/` — numbered up and down SQL files.
 - `observability/` — Prometheus, Loki, Tempo, Alloy and Grafana configuration.
 - `docker/` — database init and demo seed scripts.
@@ -170,8 +171,8 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
   `beginSnapshot` transaction, so they see the same data.
 - Wrap errors with `fmt.Errorf("doing x: %w", err)`.
 - Handlers respond with `writeJSON` or `writeError`, and answer an unexpected failure with
-  `serverError`, which logs it and writes the 500 (499 if the client has gone). They read
-  a JSON body with `decodeJSON`, which requires `Content-Type: application/json` and refuses keys the
+  `serverError`, which logs it and writes the 500 (499 if the client has gone). They read IDs from the
+  URL with `pathID`, and a JSON body with `decodeJSON`, which requires `Content-Type: application/json` and refuses keys the
   request does not take (a 400 naming the key).
 - `company` and `role_title` are trimmed with `trimField` in the handler before any check; `notes` is
   stored as typed.

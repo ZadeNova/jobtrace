@@ -2,6 +2,8 @@ package handler
 
 import (
 	"fmt"
+	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -47,4 +49,15 @@ func firstTextProblem(fields ...textField) string {
 		}
 	}
 	return ""
+}
+
+// pathID reads the numeric ID called name from the URL. If it is not a number it answers 400 and
+// reports false.
+func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid "+name)
+		return 0, false
+	}
+	return id, true
 }

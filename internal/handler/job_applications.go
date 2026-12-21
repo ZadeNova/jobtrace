@@ -185,11 +185,8 @@ func GetJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 
 	return func(w http.ResponseWriter, r *http.Request) {
 
-		idStr := r.PathValue("id")
-		id, err := strconv.ParseInt(idStr, 10, 64)
-
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid id")
+		id, ok := pathID(w, r, "id")
+		if !ok {
 			return
 		}
 
@@ -214,10 +211,8 @@ func GetJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		idStr := r.PathValue("id")
-		id, err := strconv.ParseInt(idStr, 10, 64)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid id")
+		id, ok := pathID(w, r, "id")
+		if !ok {
 			return
 		}
 
@@ -274,14 +269,12 @@ func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 func DeleteJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
-		idStr := r.PathValue("id")
-		id, err := strconv.ParseInt(idStr, 10, 64)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid id")
+		id, ok := pathID(w, r, "id")
+		if !ok {
 			return
 		}
 
-		err = jobtracedb.DeleteJobApplication(r.Context(), db, id)
+		err := jobtracedb.DeleteJobApplication(r.Context(), db, id)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				writeError(w, http.StatusNotFound, "job application not found")

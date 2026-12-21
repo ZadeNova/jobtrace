@@ -6,10 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/joho/godotenv"
-
-	"github.com/ZadeNova/jobtrace/internal/config"
-	_ "github.com/lib/pq"
+	"github.com/ZadeNova/jobtrace/internal/testdb"
 )
 
 var testDB *sql.DB
@@ -20,27 +17,13 @@ var testDSN string
 // New Test function to apply migrations to the test database.
 // This is done to ensure that both the database and test databasee sync.
 func TestMain(m *testing.M) {
-	_ = godotenv.Load("../../.env")
-
-	cfg, err := config.Load()
-	if err != nil {
-		log.Fatalf("failed to load config: %v", err)
-	}
-
-	// The tests run against their own database, never the real one. The server is localhost
-	// unless TEST_POSTGRES_HOST names another (a database in another container or machine).
-	cfg.PostgresHost = "localhost"
-	if host := os.Getenv("TEST_POSTGRES_HOST"); host != "" {
-		cfg.PostgresHost = host
-	}
-	cfg.PostgresDB = "jobtrace_test"
-	dsn := cfg.DSN()
-	testDSN = dsn
-
-	testDB, err = sql.Open("postgres", dsn)
+	var dsn string
+	var err error
+	testDB, dsn, err = testdb.Open()
 	if err != nil {
 		log.Fatalf("failed to open test db: %v", err)
 	}
+	testDSN = dsn
 
 	if err := RunMigrations(dsn, "../../migrations"); err != nil {
 		log.Fatalf("failed to run migrations on test db: %v", err)

@@ -6,34 +6,17 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 
-	"github.com/joho/godotenv"
-
-	"github.com/ZadeNova/jobtrace/internal/config"
-	_ "github.com/lib/pq"
+	"github.com/ZadeNova/jobtrace/internal/testdb"
 )
 
-// openTestDB connects to the test database the other packages use. Same rules as theirs: localhost
-// unless TEST_POSTGRES_HOST says otherwise, and never the real database.
+// openTestDB connects to the test database the other packages use.
 func openTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	_ = godotenv.Load("../../.env")
-
-	cfg, err := config.Load()
+	db, _, err := testdb.Open()
 	if err != nil {
-		t.Fatalf("loading config: %v", err)
-	}
-	cfg.PostgresHost = "localhost"
-	if host := os.Getenv("TEST_POSTGRES_HOST"); host != "" {
-		cfg.PostgresHost = host
-	}
-	cfg.PostgresDB = "jobtrace_test"
-
-	db, err := sql.Open("postgres", cfg.DSN())
-	if err != nil {
-		t.Fatalf("opening the test database: %v", err)
+		t.Fatalf("%v", err)
 	}
 	t.Cleanup(func() { db.Close() })
 	return db

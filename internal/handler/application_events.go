@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"strconv"
 
 	jobtracedb "github.com/ZadeNova/jobtrace/internal/db"
 	"github.com/lib/pq"
@@ -29,10 +28,8 @@ type createApplicationEventRequest struct {
 func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
-		idStr := r.PathValue("id")
-		jobApplicationID, err := strconv.ParseInt(idStr, 10, 64)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid id")
+		jobApplicationID, ok := pathID(w, r, "id")
+		if !ok {
 			return
 		}
 
@@ -91,19 +88,17 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 
 func DeleteApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		jobApplicationID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid id")
+		jobApplicationID, ok := pathID(w, r, "id")
+		if !ok {
 			return
 		}
 
-		eventID, err := strconv.ParseInt(r.PathValue("event_id"), 10, 64)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid event_id")
+		eventID, ok := pathID(w, r, "event_id")
+		if !ok {
 			return
 		}
 
-		err = jobtracedb.DeleteApplicationEvent(r.Context(), db, jobApplicationID, eventID)
+		err := jobtracedb.DeleteApplicationEvent(r.Context(), db, jobApplicationID, eventID)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				writeError(w, http.StatusNotFound, "application event not found")

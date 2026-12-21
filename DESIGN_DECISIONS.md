@@ -486,6 +486,18 @@ tests already cope with shared data (before/after deltas, unique company names),
 not what makes them pass. A database per package would remove `-p 1`, but it changes `TestMain`, CI
 and the README to save about a second, so it was left out (KISS).
 
+### Repeated code (QA4)
+
+- **`internal/testdb`** holds how a test reaches its database (the `.env` file, the
+  `TEST_POSTGRES_HOST` override, the database name), which three test packages each spelled out. It
+  is an ordinary package because Go cannot import another package's `_test.go` files, and nothing
+  but tests imports it, so it is not in the server binary. It does not run migrations: it would have
+  to import `internal/db`, whose own tests import it, and Go refuses that import cycle.
+- **`pathID`** reads a numeric ID from the URL or answers 400, in place of six copies.
+- **Left alone:** the `applied_after` and `applied_before` filters parse dates much as
+  `parseDateField` does, but that one refuses dates before 2000 and words its errors differently, so
+  merging them would change the API.
+
 ### Test coverage: what was added, and what was left out
 
 Statement coverage was 56% (`go test -coverpkg=./internal/...,./cmd/... -coverprofile`); it is about
@@ -513,8 +525,8 @@ Statement coverage was 56% (`go test -coverpkg=./internal/...,./cmd/... -coverpr
 - `main()` and `telemetry.Init`: wiring, which the Kubernetes work will exercise anyway.
 - The error branches of `RunMigrations` and the transaction errors inside the create functions.
 
-**Not changed, and noticed on the way:** the three `TestMain`-style database setups (db, handler, and
-the probe test) repeat about fifteen lines; that is QA4 (repeated code).
+**Noticed on the way:** the three database setups (db, handler, and the probe test) repeated about
+fifteen lines; see "Repeated code" below (QA4).
 
 ### Small API fixes: search text, offer rate, unknown paths, input limits
 
