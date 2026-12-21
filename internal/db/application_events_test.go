@@ -187,9 +187,10 @@ func TestDeleteApplicationEvent_OnlyEvent(t *testing.T) {
 	}
 }
 
-// occurred_at defaults to the transaction timestamp, so events written together can share
-// it exactly. When that happens the timeline's last event, the summary view's current
-// status and the event DeleteApplicationEvent accepts must still agree.
+// occurred_at is a date, so events logged on the same day share it exactly (and, written in
+// one transaction, they did when it was a timestamp). When that happens the timeline's last
+// event, the summary view's current status and the event DeleteApplicationEvent accepts must
+// still agree: the id breaks the tie.
 func TestEventOrderTiebreakOnEqualTimestamps(t *testing.T) {
 	app, err := CreateJobApplication(t.Context(), testDB, "Tiebreak Co", "Backend Engineer", nil)
 	if err != nil {

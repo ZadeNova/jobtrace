@@ -1,4 +1,4 @@
-// Display formatting. Everything is shown in Singapore time (single-user app, see frontend.md).
+// Display formatting. Everything is a calendar date in Singapore (single-user app, see frontend.md).
 
 const TIME_ZONE = 'Asia/Singapore';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -8,9 +8,6 @@ const parts = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
   month: 'numeric',
   day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
 });
 
 function sgt(value) {
@@ -23,17 +20,11 @@ function sgt(value) {
   return p;
 }
 
-// "18 Sep 2026". applied_at is a calendar date the API sends as midnight UTC, which is the
-// same calendar day in Singapore.
+// "18 Sep 2026". applied_at and occurred_at are calendar dates the API sends as midnight UTC,
+// which is the same calendar day in Singapore.
 export function formatDate(value) {
   const p = sgt(value);
   return p ? `${Number(p.day)} ${MONTHS[Number(p.month) - 1]} ${p.year}` : '';
-}
-
-// "18 Sep 2026 · 14:05"
-export function formatDateTime(value) {
-  const p = sgt(value);
-  return p ? `${formatDate(value)} · ${p.hour}:${p.minute}` : '';
 }
 
 function dayNumber(p) {

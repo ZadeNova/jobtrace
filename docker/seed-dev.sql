@@ -113,13 +113,16 @@ SELECT ja.id,
        CASE WHEN e.status = 'interviewing'
             THEN (ROW_NUMBER() OVER (PARTITION BY e.company, e.status ORDER BY e.days_ago DESC))::int
        END,
-       pg_temp.sgt_instant(e.company, e.status, e.days_ago),
+       (now() AT TIME ZONE 'Asia/Singapore')::date - e.days_ago,
        NULLIF(e.notes, '')
 FROM (
     SELECT company, 'applied' AS status, days_ago, '' AS notes FROM seed_apps
     UNION ALL
     SELECT company, status, days_ago, notes FROM seed_events
 ) e
-JOIN job_applications ja ON ja.company = e.company;
+JOIN job_applications ja ON ja.company = e.company
+-- Oldest first, "applied" before anything else on the same day: events share a date now, so ids
+-- are what order them, and the ids must follow the order things happened in.
+ORDER BY e.days_ago DESC, (e.status = 'applied') DESC;
 
 COMMIT;

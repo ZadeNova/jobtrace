@@ -110,7 +110,7 @@ Source: the Fontsource packages `@fontsource-variable/ibm-plex-sans` and `@fonts
 
 Mono is for data and code: IDs, dates in tables, raw error text. Never for authored prose (notes are prose).
 
-Dates are always shown in Asia/Singapore: `18 Sep 2026` for a date, `18 Sep 2026 · 14:05` for an instant, and relative (`today`, `12d ago`) for last update, with the exact instant in a `title` attribute.
+Dates are calendar dates, shown as `18 Sep 2026` (the app records no time of day), and relative (`today`, `12d ago`) for last update, with the date in a `title` attribute. Counting days uses Asia/Singapore.
 
 Type scale (root font-size 16px; weights 400, 500, 600 only):
 
@@ -166,13 +166,13 @@ Layout:
 
 **Status bars** (`.bars`, Stats) — one row per status, in the order the API returns: status indicator (8.5rem column), a 6px `--radius-sm` track in `--border` with a fill in the status colour scaled to the largest count, and the count right-aligned, bold and tabular. Built in plain HTML/CSS, not Plotly.
 
-**Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line (the dot has a 3px `--bg` border to open a gap in the line; no shadow), the event title ("Interview 2"), date and time (mono), and notes (prose). The delete button appears only on the latest event when there is more than one, and is a small secondary button. The add-update form sits below the timeline.
+**Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line (the dot has a 3px `--bg` border to open a gap in the line; no shadow), the event title ("Interview 2"), date (mono), and notes (prose). The delete button appears only on the latest event when there is more than one, and is a small secondary button. The add-update form sits below the timeline.
 
 **Detail** — the header holds the company (`h1`), the role beneath it, and small secondary Edit and Delete buttons on the right; below it a `.facts` row (Status, Applied, Last update: `--text-xs` muted label over the value, mono for dates). Then Timeline, the add-update form (`.form`: fields stacked, 40rem wide, status select 14rem), and the application notes. Deleting the application uses the same inline **Confirm** as an event.
 
 **Forms** (`.form`) — labels above fields, an optional-notes hint in muted text, invalid fields get a `--danger` border and an inline message; a refusal from the server appears as an error banner above the fields and the button becomes usable again.
 
-**Applications list** — a plain table: company (the link), role, status, applied date (mono), and last update (relative, mono, muted, exact instant in `title`). The whole row is clickable. On phones each row becomes a stack (section 4).
+**Applications list** — a plain table: company (the link), role, status, applied date (mono), and last update (relative, mono, muted, date in `title`). The whole row is clickable. On phones each row becomes a stack (section 4).
 
 **Filter bar** — Company and Role text inputs, a status select, applied-after and applied-before date inputs, and a Clear button. Wraps.
 

@@ -661,7 +661,21 @@ seed (26 applications, 57 events): no violations, up and down both apply, and do
 original constraint exactly. No dev database existed on the machine this was done on, so it was
 not checked against one.
 
-## Status order and notes (API9, API10)
+## Dates and status order (API1, API9, API10)
+
+### Application and event dates are calendar dates (API1)
+
+`application_events.occurred_at` is now a `DATE` (migration `000007`; it was a `TIMESTAMPTZ` defaulting
+to `now()`), and `applied_at` is a date as before. The frontend shows dates only, no times.
+
+**Why dates, not timestamps:** the dates are cross-checked against emails, and a day is the most that
+matters when logging an interview. A time of day was never something the user could choose and only
+added a second thing to explain.
+
+**Migration:** `000007` is lossy (time of day is dropped; rows convert using their Singapore date) and
+its down migration puts events back at midnight Singapore time. It cannot fail on existing data. On the
+demo seed all 26 applications kept their current status through up and down. `docker/seed-dev.sql` now
+writes dates and orders its inserts oldest first, so ids follow time.
 
 ### Status order is not restricted (API10)
 

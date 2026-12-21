@@ -97,7 +97,8 @@ Answers "what is happening with my job search right now?" using existing endpoin
 ### Applications list
 
 - Columns: company, role, status (+ round, e.g. "Interviewing · R2"), applied date, and last
-  update (relative, e.g. "12d ago", exact date on hover; from `status_updated_at`).
+  update (relative, e.g. "12d ago", the date on hover; from `status_updated_at`, which is the date of
+  the newest event).
 - Filter bar: Company and Role text inputs (partial, case-insensitive match), a status
   select, and applied-after / applied-before date inputs. Company and Role are ANDed by the
   backend, so there is no single combined search box.
@@ -187,10 +188,10 @@ Answers "what is happening with my job search right now?" using existing endpoin
   and `role_title` before checking and storing them; `notes` is stored as typed.
 - **Search text is not a pattern:** `%`, `_` and `\` in `company` and `role_title` match themselves.
 
-- **All dates display in Asia/Singapore (SGT).** Single-user app, so the timezone is a
-  constant, not the browser's: one `formatDate` / `formatDateTime` helper built on
-  `Intl.DateTimeFormat` with `timeZone: 'Asia/Singapore'`. `applied_at` is a calendar date
-  serialised as midnight UTC, which is the same day in SGT.
+- **Dates only, in Asia/Singapore (SGT).** The API stores calendar dates (`applied_at`, and each
+  event's `occurred_at`), with no time of day. Single-user app, so the timezone is a constant, not
+  the browser's: `formatDate` in `format.js` is built on `Intl.DateTimeFormat` with
+  `timeZone: 'Asia/Singapore'`. A date is serialised as midnight UTC, which is the same day in SGT.
 
 - **Built as native ES modules, no build step.** `app.js` (shell, theme, routing), `router.js`,
   `api.js`, `format.js`, `page.js` (focus and title helpers), and one file per view:
