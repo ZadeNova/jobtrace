@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/url"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -60,6 +61,63 @@ func TestMigrationsGoUpDownAndUpAgain(t *testing.T) {
 	if v, dirty, err := m.Version(); err != nil || dirty || int(v) != count {
 		t.Errorf("after second Up: version %d, dirty %v, err %v, want version %d and clean", v, dirty, err, count)
 	}
+}
+
+// Going back to the previous release after a newer one has migrated: the older release does not
+// have the newest migration file, and must start anyway and leave the database alone.
+func TestRunMigrations_DatabaseNewerThanRelease(t *testing.T) {
+	m, dsn := scratchMigrator(t, "jobtrace_newer_test")
+	if err := m.Up(); err != nil {
+		t.Fatalf("Up: %v", err)
+	}
+	before, _, err := m.Version()
+	if err != nil {
+		t.Fatalf("Version: %v", err)
+	}
+	older := migrationsWithoutNewest(t)
+
+	if err := RunMigrations(dsn, older); err != nil {
+		t.Errorf("older release on a newer database: %v, want it to start", err)
+	}
+	if after, dirty, err := m.Version(); err != nil || dirty || after != before {
+		t.Errorf("version %d, dirty %v, err %v, want %d, clean and unchanged", after, dirty, err, before)
+	}
+
+	// The newest migration failed halfway: starting would hide a half-changed database.
+	if _, err := testDBFor(t, dsn).Exec(`UPDATE schema_migrations SET dirty = true`); err != nil {
+		t.Fatalf("marking the database dirty: %v", err)
+	}
+	var dirtyErr migrate.ErrDirty
+	if err := RunMigrations(dsn, older); !errors.As(err, &dirtyErr) {
+		t.Errorf("older release on a dirty database: %v, want ErrDirty", err)
+	}
+}
+
+// A release without its migration files is broken. It must not pass for one that is merely older.
+func TestRunMigrations_NoMigrationFiles(t *testing.T) {
+	if err := RunMigrations(testDSN, t.TempDir()); err == nil {
+		t.Error("RunMigrations with no migration files succeeded, want an error")
+	}
+}
+
+// migrationsWithoutNewest copies the up migrations, except the newest, to a temporary directory.
+func migrationsWithoutNewest(t *testing.T) string {
+	t.Helper()
+	ups, err := filepath.Glob(filepath.Join(migrationsDir, "*.up.sql"))
+	if err != nil || len(ups) < 2 {
+		t.Fatalf("finding migrations: %v (found %d)", err, len(ups))
+	}
+	dir := t.TempDir()
+	for _, up := range ups[:len(ups)-1] { // Glob sorts, and the names start with the number
+		body, err := os.ReadFile(up)
+		if err != nil {
+			t.Fatalf("reading %s: %v", up, err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, filepath.Base(up)), body, 0o600); err != nil {
+			t.Fatalf("copying %s: %v", up, err)
+		}
+	}
+	return dir
 }
 
 // scratchMigrator creates an empty database of the given name, a migrator for it, and removes

@@ -186,4 +186,6 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
   in a comment.
 - Log with `slog`; inside a request use `InfoContext` or `ErrorContext` so trace IDs are added.
 - Never edit an applied migration; add a new up and down pair.
+- A migration must keep the previous release working, so that release can be started again: add in one
+  release, remove or rename in a later one.
 - Database tests use a real Postgres and run with `go test -race -p 1 ./...`.

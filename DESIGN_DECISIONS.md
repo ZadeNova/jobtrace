@@ -746,3 +746,27 @@ Accepted. A missing key and `null` both mean "leave unchanged", so notes can be 
 sending `""`, which is what the edit form does, and the detail page hides empty notes. Telling the
 two apart would need a three-state field (absent, null, value) in every update request, for no
 visible difference.
+
+## Preparing for deployment
+
+### An older release starts on a newer database (REL6)
+
+Migrations run at startup, and golang-migrate stops with `no migration found for version N` when the
+database's version has no file in the release. So after any release with a migration, going back to the
+previous image failed to start, exactly when it was needed.
+
+`RunMigrations` now compares the database's version with its newest file. If the database is newer and
+its last migration finished, it logs a warning and starts without migrating. A database left dirty by a
+migration that failed halfway still stops the app, whatever the version, and so does a release with no
+migration files.
+
+**The rule this depends on:** a migration must keep the previous release working. Add in one release and
+remove or rename in a later one ("expand and contract"). Nothing enforces it; a migration that breaks it
+makes going back unsafe. It covers one release back, not any number.
+
+**Alternatives:** running the down migration on the way back needs the newer release's files and can
+lose data; restoring a backup loses whatever was written since. Both stay possible by hand.
+
+**Checked:** tests for a newer database, a dirty one and missing files; removing the version check or the
+dirty check fails them. The built image, given only migrations 1 to 6 on a version 7 database, started,
+answered `/readyz` and listed applications. **Not covered:** the real code of an earlier release.
