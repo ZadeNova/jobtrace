@@ -37,8 +37,8 @@ marks the items suggested as blockers for the Pi.
 | API6 | Low | **Done.** Related reads aren't in one transaction | Totals and rows can disagree |
 | API7 | Low | **Done.** Offer rate of interviews can exceed 100% | Offers without an interview are counted |
 | API8 | Low | **Done** (migration 000006). Database allows a missing round number or empty company | Manual edits can break the flow chart |
-| API9 | Low | `PATCH` can't set `notes` back to null (usually not worth fixing) | A missing value and `null` both mean "leave unchanged" |
-| API10 | Low | No rules on status order; decide whether to add any | Any status can follow any other, which gives odd data and loops in the Sankey |
+| API9 | Low | **Won't fix.** `PATCH` can't set `notes` back to null | A missing value and `null` both mean "leave unchanged"; the frontend clears notes by sending `""` |
+| API10 | Low | **Decided: no rules.** Any status can follow any other | Loops are legitimate (a rejection reversed) and the Sankey draws them; see `DESIGN_DECISIONS.md` |
 
 ## Frontend
 

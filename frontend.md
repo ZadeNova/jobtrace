@@ -221,10 +221,11 @@ Answers "what is happening with my job search right now?" using existing endpoin
 
 ## Open items
 
-- **Cycles.** The backend allows events in any order (e.g. `rejected` then `interviewing`),
-  which can produce cyclic flow edges. Plotly's Sankey may handle cycles badly. The demo data has
-  none, so this is still unverified; test with such data before relying on the chart. Whether to
-  restrict the order of statuses at all is API10 in `TODO_FIXES.MD`.
+- **Cycles are fine.** The backend allows events in any status order (e.g. `rejected` then
+  `interviewing`), which produces cyclic flow edges. Checked with Plotly 2.35.0 on 2026-12-19: edges
+  `applied <-> offer` and `rejected <-> interviewing_round_1` drew 4 nodes and 6 links, the loops as
+  looping ribbons. No order rules are planned (API10, `DESIGN_DECISIONS.md`). If DEP4 moves Plotly to
+  a new major version, re-test this.
 
 - Every `internal/db` function now takes a `context.Context` first (done for M3 checkpoint 3),
   so new ones should too. The handlers pass `r.Context()`.

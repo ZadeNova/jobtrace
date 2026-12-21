@@ -660,3 +660,20 @@ failed migration and refuses to start until it is forced, so check before deploy
 seed (26 applications, 57 events): no violations, up and down both apply, and down restores the
 original constraint exactly. No dev database existed on the machine this was done on, so it was
 not checked against one.
+
+## Status order and notes (API9, API10)
+
+### Status order is not restricted (API10)
+
+Any status can follow any other. A rejection can be reversed, or an offer withdrawn then revived,
+and rules would turn each of those into a 409 the user has to work around. The worry was that loops
+would break the Sankey; they do not. Plotly 2.35.0 drew a flow with `applied <-> offer` and
+`rejected <-> interviewing_round_1` edges (4 nodes, 6 links), with the loops as looping ribbons.
+Interview rounds still only go up in the order they were logged.
+
+### `PATCH` still cannot set `notes` to null (API9)
+
+Accepted. A missing key and `null` both mean "leave unchanged", so notes can be cleared only by
+sending `""`, which is what the edit form does, and the detail page hides empty notes. Telling the
+two apart would need a three-state field (absent, null, value) in every update request, for no
+visible difference.
