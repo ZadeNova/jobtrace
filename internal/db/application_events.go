@@ -17,7 +17,12 @@ type ApplicationEvent struct {
 	Notes            *string   `json:"notes"`
 }
 
-func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID int64, status string, notes *string) (ApplicationEvent, error) {
+// CreateApplicationEvent adds an event to an application. occurredOn is the calendar date it is
+// recorded under (nil means today, Singapore time). It may be any date up to today, but not
+// earlier than the application's latest event, so the order events were logged in is always the
+// order of their dates: the current status, the round numbers and the flow chart all rely on it.
+// Events on the same date are ordered by id.
+func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID int64, status string, notes *string, occurredOn *time.Time) (ApplicationEvent, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return ApplicationEvent{}, fmt.Errorf("beginning transaction: %w", err)
@@ -31,6 +36,31 @@ func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID in
 	err = tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
 	if err != nil {
 		return ApplicationEvent{}, fmt.Errorf("checking job application exists: %w", err)
+	}
+
+	today, err := todaySGT(ctx, tx)
+	if err != nil {
+		return ApplicationEvent{}, err
+	}
+	date := today
+	if occurredOn != nil {
+		date = *occurredOn
+	}
+	if date.After(today) {
+		return ApplicationEvent{}, ErrDateInFuture
+	}
+
+	// The parent row is locked, so no other event can be added between this read and the insert.
+	var latest time.Time
+	err = tx.QueryRowContext(ctx,
+		`SELECT occurred_at FROM application_events
+		 WHERE job_application_id = $1 ORDER BY occurred_at DESC, id DESC LIMIT 1`, jobApplicationID,
+	).Scan(&latest)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return ApplicationEvent{}, fmt.Errorf("finding the latest event date: %w", err)
+	}
+	if err == nil && date.Before(latest) {
+		return ApplicationEvent{}, &DateOrderError{Field: "occurred_at", Limit: latest}
 	}
 
 	// round_number is computed here, not accepted from the client, so it can't
@@ -52,10 +82,10 @@ func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID in
 
 	var event ApplicationEvent
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO application_events (job_application_id, status, round_number, notes)
-		 VALUES ($1, $2, $3, $4)
+		`INSERT INTO application_events (job_application_id, status, round_number, occurred_at, notes)
+		 VALUES ($1, $2, $3, $4, $5)
 		 RETURNING id, job_application_id, status, round_number, occurred_at, notes`,
-		jobApplicationID, status, roundNumber, notes,
+		jobApplicationID, status, roundNumber, date, notes,
 	).Scan(&event.ID, &event.JobApplicationID, &event.Status, &event.RoundNumber, &event.OccurredAt, &event.Notes)
 	if err != nil {
 		return ApplicationEvent{}, fmt.Errorf("inserting application event: %w", err)

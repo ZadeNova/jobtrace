@@ -663,7 +663,7 @@ not checked against one.
 
 ## Dates and status order (API1, API9, API10)
 
-### Application and event dates are calendar dates (API1)
+### Application and event dates are calendar dates you can choose (API1)
 
 `application_events.occurred_at` is now a `DATE` (migration `000007`; it was a `TIMESTAMPTZ` defaulting
 to `now()`), and `applied_at` is a date as before. The frontend shows dates only, no times.
@@ -677,13 +677,29 @@ its down migration puts events back at midnight Singapore time. It cannot fail o
 demo seed all 26 applications kept their current status through up and down. `docker/seed-dev.sql` now
 writes dates and orders its inserts oldest first, so ids follow time.
 
+**Choosing dates:** `POST /api/job-applications` and `PATCH /api/job-applications/{id}` take an
+optional `applied_at`, and `POST .../events` takes an optional `occurred_at`, as `YYYY-MM-DD`. Left out,
+the date is today in Singapore (asked of Postgres, so Go needs no tz database).
+
+**Rules:** a date cannot be in the future (400); it cannot be before the application's newest update
+(409 `occurred_at cannot be before the previous update, which is dated ...`), so interview 2 cannot come
+before interview 1; the same day is allowed, and the event id breaks the tie (ids only grow, so "newest"
+is still the highest `(occurred_at, id)`). Changing `applied_at` moves the first event with it, because
+the two must agree, and cannot go past the date of the second event (409). Dates before 2000-01-01 are
+refused as typos. The view, `DeleteApplicationEvent`, the detail timeline and the flow query all order by
+`(occurred_at, id)`.
+
+**Checked:** mutation checks (future dates allowed, backwards dates allowed, applied date not moving
+the first event, applied date allowed past the second event, first event ignoring the chosen date, 409
+turned into 400) each fail the intended tests. **Not covered:** a real dev database.
+
 ### Status order is not restricted (API10)
 
 Any status can follow any other. A rejection can be reversed, or an offer withdrawn then revived,
 and rules would turn each of those into a 409 the user has to work around. The worry was that loops
 would break the Sankey; they do not. Plotly 2.35.0 drew a flow with `applied <-> offer` and
 `rejected <-> interviewing_round_1` edges (4 nodes, 6 links), with the loops as looping ribbons.
-Interview rounds still only go up in the order they were logged.
+Interview rounds still only go up in the order they were logged, and dates cannot go backwards (above).
 
 ### `PATCH` still cannot set `notes` to null (API9)
 

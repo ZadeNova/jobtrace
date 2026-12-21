@@ -66,7 +66,7 @@ func jsonRequest(method, target, body string) *http.Request {
 // createTestApplication inserts an application and deletes it when the test ends.
 func createTestApplication(t *testing.T, company string) jobtracedb.JobApplication {
 	t.Helper()
-	app, err := jobtracedb.CreateJobApplication(t.Context(), testDB, company, "Test Role", nil)
+	app, err := jobtracedb.CreateJobApplication(t.Context(), testDB, company, "Test Role", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}

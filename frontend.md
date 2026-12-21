@@ -53,11 +53,11 @@ so the tool has something visual/usable beyond curl.
   assuming — don't invent endpoint paths. The API lives under `/api`; `/healthz`,
   `/readyz` and `/metrics` stay unprefixed. Current routes:
   - `GET/POST /api/job-applications`, `GET/PATCH/DELETE /api/job-applications/{id}`
-    (PATCH edits company/role/notes only; list accepts `status`, `company`,
+    (PATCH edits company, role, notes and `applied_at`; create takes `applied_at` too; list accepts `status`, `company`,
     `role_title`, `applied_after`, `applied_before`)
   - `POST /api/job-applications/{id}/events`, `DELETE /api/job-applications/{id}/events/{event_id}`
     — an application's status is derived from its latest event, so changing status
-    means logging a new event
+    means logging a new event (the body takes an optional `occurred_at`, a `YYYY-MM-DD` date)
   - `GET /api/stats/summary` (totals + interview/offer rates), `GET /api/stats/flow`
     (`{from, to, count}` edges; one node per interview round, `interviewing_round_N`; plus a
     synthetic `applied` → `no_update_yet` edge for applications with no update after

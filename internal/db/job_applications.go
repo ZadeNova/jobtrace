@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -57,7 +58,9 @@ func beginSnapshot(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 	return tx, nil
 }
 
-func CreateJobApplication(ctx context.Context, db *sql.DB, company, roleTitle string, notes *string) (JobApplication, error) {
+// CreateJobApplication adds an application and its first event, "applied". appliedOn is the date
+// both are recorded under (nil means today, Singapore time); it cannot be in the future.
+func CreateJobApplication(ctx context.Context, db *sql.DB, company, roleTitle string, notes *string, appliedOn *time.Time) (JobApplication, error) {
 
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -65,12 +68,24 @@ func CreateJobApplication(ctx context.Context, db *sql.DB, company, roleTitle st
 	}
 	defer tx.Rollback()
 
+	today, err := todaySGT(ctx, tx)
+	if err != nil {
+		return JobApplication{}, err
+	}
+	date := today
+	if appliedOn != nil {
+		date = *appliedOn
+	}
+	if date.After(today) {
+		return JobApplication{}, ErrDateInFuture
+	}
+
 	var app JobApplication
 
 	err = tx.QueryRowContext(ctx,
-		`INSERT INTO job_applications (company, role_title, notes)
-		VALUES ($1, $2, $3)
-		RETURNING id, company, role_title, applied_at, notes, created_at, updated_at`, company, roleTitle, notes,
+		`INSERT INTO job_applications (company, role_title, applied_at, notes)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id, company, role_title, applied_at, notes, created_at, updated_at`, company, roleTitle, date, notes,
 	).Scan(&app.ID, &app.Company, &app.RoleTitle, &app.AppliedAt, &app.Notes, &app.CreatedAt, &app.UpdatedAt)
 
 	if err != nil {
@@ -78,7 +93,7 @@ func CreateJobApplication(ctx context.Context, db *sql.DB, company, roleTitle st
 	}
 
 	_, err = tx.ExecContext(ctx,
-		`INSERT INTO application_events (job_application_id, status) VALUES ($1, 'applied')`, app.ID,
+		`INSERT INTO application_events (job_application_id, status, occurred_at) VALUES ($1, 'applied', $2)`, app.ID, date,
 	)
 
 	if err != nil {
@@ -227,21 +242,75 @@ func GetJobApplication(ctx context.Context, db *sql.DB, id int64) (JobApplicatio
 	return detail, nil
 }
 
-func UpdateJobApplication(ctx context.Context, db *sql.DB, id int64, company, roleTitle, notes *string) (JobApplication, error) {
+// UpdateJobApplication changes the fields that are not nil. appliedOn moves the application's date
+// together with its first event ("applied"), so the two never disagree. It cannot be in the future
+// or after the application's next update, which would put the first event after it.
+func UpdateJobApplication(ctx context.Context, db *sql.DB, id int64, company, roleTitle, notes *string, appliedOn *time.Time) (JobApplication, error) {
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return JobApplication{}, fmt.Errorf("beginning transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Locking the row keeps events from being added while the dates are checked. It is also the
+	// existence check: a missing application gives sql.ErrNoRows.
+	var lockedID int64
+	err = tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, id).Scan(&lockedID)
+	if err != nil {
+		return JobApplication{}, fmt.Errorf("locking job application: %w", err)
+	}
+
+	if appliedOn != nil {
+		today, err := todaySGT(ctx, tx)
+		if err != nil {
+			return JobApplication{}, err
+		}
+		if appliedOn.After(today) {
+			return JobApplication{}, ErrDateInFuture
+		}
+
+		// The second event in order, if there is one, is the earliest the first one may not pass.
+		var second time.Time
+		err = tx.QueryRowContext(ctx,
+			`SELECT occurred_at FROM application_events
+			 WHERE job_application_id = $1 ORDER BY occurred_at, id OFFSET 1 LIMIT 1`, id,
+		).Scan(&second)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return JobApplication{}, fmt.Errorf("finding the second event date: %w", err)
+		}
+		if err == nil && appliedOn.After(second) {
+			return JobApplication{}, &DateOrderError{Field: "applied_at", Limit: second}
+		}
+
+		_, err = tx.ExecContext(ctx,
+			`UPDATE application_events SET occurred_at = $2
+			 WHERE id = (SELECT id FROM application_events WHERE job_application_id = $1 ORDER BY occurred_at, id LIMIT 1)`,
+			id, *appliedOn,
+		)
+		if err != nil {
+			return JobApplication{}, fmt.Errorf("moving the first event: %w", err)
+		}
+	}
 
 	var app JobApplication
 
-	err := db.QueryRowContext(ctx,
+	err = tx.QueryRowContext(ctx,
 		`UPDATE job_applications
 		SET company = COALESCE($1, company),
 		role_title = COALESCE($2, role_title),
-		notes = COALESCE($3, notes)
-		WHERE id = $4
-		RETURNING id, company, role_title, applied_at, notes, created_at, updated_at`, company, roleTitle, notes, id,
+		notes = COALESCE($3, notes),
+		applied_at = COALESCE($4::date, applied_at)
+		WHERE id = $5
+		RETURNING id, company, role_title, applied_at, notes, created_at, updated_at`, company, roleTitle, notes, appliedOn, id,
 	).Scan(&app.ID, &app.Company, &app.RoleTitle, &app.AppliedAt, &app.Notes, &app.CreatedAt, &app.UpdatedAt)
 
 	if err != nil {
 		return JobApplication{}, fmt.Errorf("updating job application: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return JobApplication{}, fmt.Errorf("committing transaction: %w", err)
 	}
 
 	return app, nil

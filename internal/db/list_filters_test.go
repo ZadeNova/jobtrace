@@ -16,7 +16,7 @@ func date(year int, month time.Month, day int) *time.Time {
 // newTestApplication inserts an application and deletes it when the test ends.
 func newTestApplication(t *testing.T, company, role string) JobApplication {
 	t.Helper()
-	app, err := CreateJobApplication(t.Context(), testDB, company, role, nil)
+	app, err := CreateJobApplication(t.Context(), testDB, company, role, nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -35,8 +35,8 @@ func setAppliedAt(t *testing.T, id int64, at time.Time) {
 
 func addEvent(t *testing.T, appID int64, status string) {
 	t.Helper()
-	if _, err := CreateApplicationEvent(t.Context(), testDB, appID, status, nil); err != nil {
-		t.Fatalf("CreateApplicationEvent(%s) returned error: %v", status, err)
+	if _, err := CreateApplicationEvent(t.Context(), testDB, appID, status, nil, nil); err != nil {
+		t.Fatalf("CreateApplicationEvent(%s, nil) returned error: %v", status, err)
 	}
 }
 

@@ -44,7 +44,7 @@ func TestListJobApplications_TotalMatchesRowsDuringWrites(t *testing.T) {
 				return
 			default:
 			}
-			app, err := CreateJobApplication(ctx, testDB, marker, "Role", nil)
+			app, err := CreateJobApplication(ctx, testDB, marker, "Role", nil, nil)
 			if err != nil {
 				t.Errorf("CreateJobApplication returned error: %v", err)
 				return
@@ -82,7 +82,7 @@ func TestGetJobApplication_HeaderMatchesTimelineDuringWrites(t *testing.T) {
 				return
 			default:
 			}
-			if _, err := CreateApplicationEvent(ctx, testDB, app.ID, "rejected", nil); err != nil {
+			if _, err := CreateApplicationEvent(ctx, testDB, app.ID, "rejected", nil, nil); err != nil {
 				t.Errorf("CreateApplicationEvent returned error: %v", err)
 				return
 			}

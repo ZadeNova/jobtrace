@@ -7,7 +7,7 @@ import (
 )
 
 func TestCreateApplicationEvent(t *testing.T) {
-	app, err := CreateJobApplication(t.Context(), testDB, "Avengers Corp", "Software Engineer Intern", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Avengers Corp", "Software Engineer Intern", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -15,7 +15,7 @@ func TestCreateApplicationEvent(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	event, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "rejected", nil)
+	event, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "rejected", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateApplicationEvent returned error: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestCreateApplicationEvent(t *testing.T) {
 }
 
 func TestCreateApplicationEvent_RoundIncrement(t *testing.T) {
-	app, err := CreateJobApplication(t.Context(), testDB, "LexCorp", "Site Reliability Engineer", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "LexCorp", "Site Reliability Engineer", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestCreateApplicationEvent_RoundIncrement(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	first, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil)
+	first, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil, nil)
 	if err != nil {
 		t.Fatalf("first CreateApplicationEvent returned error: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestCreateApplicationEvent_RoundIncrement(t *testing.T) {
 		t.Errorf("first RoundNumber = %v, want 1", first.RoundNumber)
 	}
 
-	second, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil)
+	second, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil, nil)
 	if err != nil {
 		t.Fatalf("second CreateApplicationEvent returned error: %v", err)
 	}
@@ -58,14 +58,14 @@ func TestCreateApplicationEvent_RoundIncrement(t *testing.T) {
 }
 
 func TestCreateApplicationEvent_NotFound(t *testing.T) {
-	_, err := CreateApplicationEvent(t.Context(), testDB, -1, "applied", nil)
+	_, err := CreateApplicationEvent(t.Context(), testDB, -1, "applied", nil, nil)
 	if !errors.Is(err, sql.ErrNoRows) {
 		t.Errorf("err = %v, want sql.ErrNoRows", err)
 	}
 }
 
 func TestDeleteApplicationEvent(t *testing.T) {
-	app, err := CreateJobApplication(t.Context(), testDB, "Oscorp", "Research Scientist", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Oscorp", "Research Scientist", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -73,7 +73,7 @@ func TestDeleteApplicationEvent(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	event, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil)
+	event, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateApplicationEvent returned error: %v", err)
 	}
@@ -100,7 +100,7 @@ func TestDeleteApplicationEvent_NotFound(t *testing.T) {
 }
 
 func TestDeleteApplicationEvent_WrongApplication(t *testing.T) {
-	appA, err := CreateJobApplication(t.Context(), testDB, "Company A", "Role A", nil)
+	appA, err := CreateJobApplication(t.Context(), testDB, "Company A", "Role A", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication (A) returned error: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestDeleteApplicationEvent_WrongApplication(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, appA.ID)
 	})
 
-	appB, err := CreateJobApplication(t.Context(), testDB, "Company B", "Role B", nil)
+	appB, err := CreateJobApplication(t.Context(), testDB, "Company B", "Role B", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication (B) returned error: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestDeleteApplicationEvent_WrongApplication(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, appB.ID)
 	})
 
-	eventA, err := CreateApplicationEvent(t.Context(), testDB, appA.ID, "interviewing", nil)
+	eventA, err := CreateApplicationEvent(t.Context(), testDB, appA.ID, "interviewing", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateApplicationEvent returned error: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestDeleteApplicationEvent_WrongApplication(t *testing.T) {
 }
 
 func TestDeleteApplicationEvent_NotLatest(t *testing.T) {
-	app, err := CreateJobApplication(t.Context(), testDB, "Stark Industries", "Engineer", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Stark Industries", "Engineer", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -145,11 +145,11 @@ func TestDeleteApplicationEvent_NotLatest(t *testing.T) {
 		testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID)
 	})
 
-	first, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil)
+	first, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil, nil)
 	if err != nil {
 		t.Fatalf("first CreateApplicationEvent returned error: %v", err)
 	}
-	if _, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil); err != nil {
+	if _, err := CreateApplicationEvent(t.Context(), testDB, app.ID, "interviewing", nil, nil); err != nil {
 		t.Fatalf("second CreateApplicationEvent returned error: %v", err)
 	}
 
@@ -168,7 +168,7 @@ func TestDeleteApplicationEvent_NotLatest(t *testing.T) {
 }
 
 func TestDeleteApplicationEvent_OnlyEvent(t *testing.T) {
-	app, err := CreateJobApplication(t.Context(), testDB, "Wayne Enterprises", "Analyst", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Wayne Enterprises", "Analyst", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestDeleteApplicationEvent_OnlyEvent(t *testing.T) {
 // event, the summary view's current status and the event DeleteApplicationEvent accepts must
 // still agree: the id breaks the tie.
 func TestEventOrderTiebreakOnEqualTimestamps(t *testing.T) {
-	app, err := CreateJobApplication(t.Context(), testDB, "Tiebreak Co", "Backend Engineer", nil)
+	app, err := CreateJobApplication(t.Context(), testDB, "Tiebreak Co", "Backend Engineer", nil, nil)
 	if err != nil {
 		t.Fatalf("CreateJobApplication returned error: %v", err)
 	}

@@ -37,7 +37,7 @@ func TestListJobApplicationsHandler_RejectsBadFilters(t *testing.T) {
 func TestListJobApplicationsHandler_PassesFiltersThrough(t *testing.T) {
 	rejected := createTestApplication(t, "ParamCo Rejected")
 	createTestApplication(t, "ParamCo Waiting")
-	if _, err := jobtracedb.CreateApplicationEvent(t.Context(), testDB, rejected.ID, "rejected", nil); err != nil {
+	if _, err := jobtracedb.CreateApplicationEvent(t.Context(), testDB, rejected.ID, "rejected", nil, nil); err != nil {
 		t.Fatalf("CreateApplicationEvent returned error: %v", err)
 	}
 

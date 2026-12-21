@@ -22,6 +22,8 @@ var validStatuses = map[string]bool{
 type createApplicationEventRequest struct {
 	Status string  `json:"status"`
 	Notes  *string `json:"notes"`
+	// OccurredAt is the date, YYYY-MM-DD, that the update is recorded under; today if absent.
+	OccurredAt *string `json:"occurred_at"`
 }
 
 func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
@@ -49,9 +51,19 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		event, err := jobtracedb.CreateApplicationEvent(r.Context(), db, jobApplicationID, req.Status, req.Notes)
+		occurredOn, msg := parseDateField("occurred_at", req.OccurredAt)
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+
+		event, err := jobtracedb.CreateApplicationEvent(r.Context(), db, jobApplicationID, req.Status, req.Notes, occurredOn)
 
 		if err != nil {
+			if writeDateProblem(w, "occurred_at", err) {
+				return
+			}
+
 			// Check existence first so a bad jobApplicationID surfaces as sql.ErrNoRows,
 
 			if errors.Is(err, sql.ErrNoRows) {

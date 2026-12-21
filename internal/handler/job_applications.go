@@ -17,12 +17,14 @@ type createJobApplicationRequest struct {
 	Company   string  `json:"company"`
 	RoleTitle string  `json:"role_title"`
 	Notes     *string `json:"notes"`
+	AppliedAt *string `json:"applied_at"` // YYYY-MM-DD; today if absent
 }
 
 type updateJobApplicationRequest struct {
 	Company   *string `json:"company"`
 	RoleTitle *string `json:"role_title"`
 	Notes     *string `json:"notes"`
+	AppliedAt *string `json:"applied_at"` // YYYY-MM-DD; unchanged if absent
 }
 
 func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
@@ -50,9 +52,18 @@ func CreateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		app, err := jobtracedb.CreateJobApplication(r.Context(), db, req.Company, req.RoleTitle, req.Notes)
+		appliedOn, msg := parseDateField("applied_at", req.AppliedAt)
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+
+		app, err := jobtracedb.CreateJobApplication(r.Context(), db, req.Company, req.RoleTitle, req.Notes, appliedOn)
 
 		if err != nil {
+			if writeDateProblem(w, "applied_at", err) {
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "creation of job application failed")
 			logError(r, "create_job_application_handler failed", err)
 			return
@@ -238,9 +249,18 @@ func UpdateJobApplicationHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
+		appliedOn, msg := parseDateField("applied_at", req.AppliedAt)
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+
 		// Call the Database function to update the JobApplication!
-		app, err := jobtracedb.UpdateJobApplication(r.Context(), db, id, req.Company, req.RoleTitle, req.Notes)
+		app, err := jobtracedb.UpdateJobApplication(r.Context(), db, id, req.Company, req.RoleTitle, req.Notes, appliedOn)
 		if err != nil {
+			if writeDateProblem(w, "applied_at", err) {
+				return
+			}
 			if errors.Is(err, sql.ErrNoRows) {
 				writeError(w, http.StatusNotFound, "job application not found")
 				return
