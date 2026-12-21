@@ -243,6 +243,10 @@
                          :aria-invalid="errors.role_title ? 'true' : null" aria-describedby="error-role_title">
                   <span class="field-error" id="error-role_title" x-show="errors.role_title" x-text="errors.role_title"></span>
                 </div>
+                <div class="field short">
+                  <label for="field-applied_at">Applied on</label>
+                  <input type="date" id="field-applied_at" x-model="fields.applied_at" :max="today" required>
+                </div>
                 <div class="field">
                   <label for="field-notes">Notes <span class="meta">(optional)</span></label>
                   <textarea id="field-notes" x-model="fields.notes"></textarea>
@@ -349,6 +353,10 @@
                       <select id="event-status" x-model="form.status">
                         <template x-for="s in $fmt.STATUSES" :key="s"><option :value="s" x-text="$fmt.statusLabel(s)"></option></template>
                       </select>
+                    </div>
+                    <div class="field short">
+                      <label for="event-date">Date</label>
+                      <input type="date" id="event-date" x-model="form.occurred_at" :min="latestEventDate" :max="today" required>
                     </div>
                     <div class="field">
                       <label for="event-notes">Notes <span class="meta">(optional)</span></label>

@@ -693,6 +693,10 @@ refused as typos. The view, `DeleteApplicationEvent`, the detail timeline and th
 the first event, applied date allowed past the second event, first event ignoring the chosen date, 409
 turned into 400) each fail the intended tests. **Not covered:** a real dev database.
 
+**In the page:** an "Applied on" input on the add and edit forms and a "Date" input on the add-update
+form. The whole flow was driven in headless Chrome against a built image and a throwaway Postgres. **Not
+covered:** a browser in another time zone (the page's "today" is computed for Singapore).
+
 ### Status order is not restricted (API10)
 
 Any status can follow any other. A rejection can be reversed, or an offer withdrawn then revived,

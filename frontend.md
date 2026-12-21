@@ -75,9 +75,9 @@ collide with the `/api` paths.
 |---|---|---|
 | `#/` | Overview | Text-first "where things stand" page; see below. No charts, so Plotly is not loaded. |
 | `#/applications` | Applications list | Filter bar, table (company, role, status, applied date), pagination, "Add application". Row click opens detail. Read-only. |
-| `#/applications/new` | Create | Company, role, notes. |
+| `#/applications/new` | Create | Company, role, applied-on date, notes. |
 | `#/applications/{id}` | Detail | Header (company, role, current status, applied date, Edit and Delete), event timeline, add-status-update form, application notes. |
-| `#/applications/{id}/edit` | Edit | Company, role, notes (what `PATCH` supports). |
+| `#/applications/{id}/edit` | Edit | Company, role, applied-on date, notes (what `PATCH` supports). |
 | `#/stats` | Stats | Large Sankey (the main visual), interview/offer rates, status breakdown chart. The only page that loads Plotly. |
 
 ### Overview (`#/`)
@@ -116,8 +116,10 @@ Answers "what is happening with my job search right now?" using existing endpoin
   button is replaced by "Delete this update? Delete / Cancel"); show the server's `409`
   message if it still refuses. The client never calculates or previews round numbers;
   the round appears after the event is created.
-- Add-status-update: an inline form on this page (status select + optional notes). Inline
-  error on failure (e.g. a duplicate-round `409`).
+- Add-status-update: an inline form on this page (status select, a Date input, optional notes). The
+  date defaults to today (Singapore), has `max` today and `min` the newest update's date, and goes back
+  to today after a successful add. Inline error on failure, such as a date before the previous update
+  (`409`), whose message comes from the server.
 - Application notes are shown below the timeline; delete-application is confirmed inline the same way.
 
 ### Stats
@@ -190,8 +192,11 @@ Answers "what is happening with my job search right now?" using existing endpoin
 
 - **Dates only, in Asia/Singapore (SGT).** The API stores calendar dates (`applied_at`, and each
   event's `occurred_at`), with no time of day. Single-user app, so the timezone is a constant, not
-  the browser's: `formatDate` in `format.js` is built on `Intl.DateTimeFormat` with
+  the browser's: `formatDate` and `isoDate` in `format.js` are built on `Intl.DateTimeFormat` with
   `timeZone: 'Asia/Singapore'`. A date is serialised as midnight UTC, which is the same day in SGT.
+  `isoDate()` is today in SGT as `YYYY-MM-DD`, the default and `max` of the date inputs (the API
+  refuses a date after its own today). Edit sends `applied_at` only if it was changed. Date inputs
+  show the browser's locale format whatever the page's display format is.
 
 - **Built as native ES modules, no build step.** `app.js` (shell, theme, routing), `router.js`,
   `api.js`, `format.js`, `page.js` (focus and title helpers), and one file per view:

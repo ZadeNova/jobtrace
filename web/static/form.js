@@ -1,4 +1,5 @@
 import { api, describeError, isAbort, latestRequest } from './api.js';
+import { isoDate } from './format.js';
 import { setPageTitle } from './page.js';
 
 // The add and edit form. id is null when adding. status is one of: loading, ready, notfound, error.
@@ -8,7 +9,9 @@ export default (id) => ({
   editing: id != null,
   status: id == null ? 'ready' : 'loading',
   error: null,
-  fields: { company: '', role_title: '', notes: '' },
+  fields: { company: '', role_title: '', applied_at: isoDate(), notes: '' },
+  today: isoDate(), // the newest date the API accepts, so the date input's max
+  loadedAppliedAt: null, // what the server had, so an edit only sends the date if it changed
   errors: { company: '', role_title: '' },
   submitting: false,
   submitError: null,
@@ -37,7 +40,14 @@ export default (id) => ({
     const signal = this.request.next();
     try {
       const app = await api.getApplication(id, signal);
-      this.fields = { company: app.company, role_title: app.role_title, notes: app.notes ?? '' };
+      // applied_at arrives as midnight UTC of the day, so its first ten characters are the day.
+      this.loadedAppliedAt = app.applied_at.slice(0, 10);
+      this.fields = {
+        company: app.company,
+        role_title: app.role_title,
+        applied_at: this.loadedAppliedAt,
+        notes: app.notes ?? '',
+      };
       this.status = 'ready';
     } catch (err) {
       if (isAbort(err)) return;
@@ -69,15 +79,26 @@ export default (id) => ({
     const company = this.fields.company.trim();
     const role_title = this.fields.role_title.trim();
     const notes = this.fields.notes.trim();
+    const applied_at = this.fields.applied_at;
 
     this.submitting = true;
     try {
       if (this.editing) {
         // The API cannot set notes back to null, so clearing them sends an empty string.
-        await api.updateApplication(id, { company, role_title, notes });
+        await api.updateApplication(id, {
+          company,
+          role_title,
+          notes,
+          ...(applied_at && applied_at !== this.loadedAppliedAt && { applied_at }),
+        });
         location.hash = `#/applications/${id}`;
       } else {
-        const created = await api.createApplication({ company, role_title, ...(notes && { notes }) });
+        const created = await api.createApplication({
+          company,
+          role_title,
+          ...(applied_at && { applied_at }),
+          ...(notes && { notes }),
+        });
         location.hash = `#/applications/${created.id}`;
       }
     } catch (err) {

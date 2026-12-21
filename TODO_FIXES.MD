@@ -29,7 +29,7 @@ marks the items suggested as blockers for the Pi.
 
 | ID | Severity | Item | Why it matters |
 |---|---|---|---|
-| API1 | Medium | Allow setting application and event dates (a design change) | Past applications and interviews can't be recorded |
+| API1 | Medium | **Done** (migration 000007). Allow setting application and event dates | Past applications and interviews can't be recorded |
 | API2 | Low | **Done.** Huge page numbers and NUL characters cause a 500; no length limits | Bad input should get a clear 400 |
 | API3 | Low | **Done.** Unknown JSON fields are ignored; text isn't trimmed | A typo looks like a successful update |
 | API4 | Low | **Done.** Escape `%` and `_` in search | They act as wildcards |

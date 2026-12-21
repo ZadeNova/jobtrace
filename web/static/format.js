@@ -27,6 +27,13 @@ export function formatDate(value) {
   return p ? `${Number(p.day)} ${MONTHS[Number(p.month) - 1]} ${p.year}` : '';
 }
 
+// "2026-09-18", the value a date input holds and the API takes. Today in Singapore by default,
+// because that is the day the API counts as today (its limit for the newest date).
+export function isoDate(value = new Date()) {
+  const p = sgt(value);
+  return p ? `${p.year}-${p.month.padStart(2, '0')}-${p.day.padStart(2, '0')}` : '';
+}
+
 function dayNumber(p) {
   return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day)) / 86400000;
 }

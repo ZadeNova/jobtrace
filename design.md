@@ -110,7 +110,7 @@ Source: the Fontsource packages `@fontsource-variable/ibm-plex-sans` and `@fonts
 
 Mono is for data and code: IDs, dates in tables, raw error text. Never for authored prose (notes are prose).
 
-Dates are calendar dates, shown as `18 Sep 2026` (the app records no time of day), and relative (`today`, `12d ago`) for last update, with the date in a `title` attribute. Counting days uses Asia/Singapore.
+Dates are calendar dates, shown as `18 Sep 2026` (the app records no time of day), and relative (`today`, `12d ago`) for last update, with the date in a `title` attribute. Counting days uses Asia/Singapore. Date inputs (`type="date"`) use the browser's own picker and locale format, in the usual `.field.short` width.
 
 Type scale (root font-size 16px; weights 400, 500, 600 only):
 

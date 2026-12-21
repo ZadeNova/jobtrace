@@ -1,4 +1,5 @@
 import { api, describeError, isAbort, latestRequest } from './api.js';
+import { isoDate } from './format.js';
 import { setPageTitle } from './page.js';
 
 // One application with its event timeline. status is one of: loading, ready, notfound, error.
@@ -10,7 +11,8 @@ export default (id) => ({
   confirming: null,
   working: false, // a write (add/delete) is in flight
   actionError: null,
-  form: { status: 'interviewing', notes: '' },
+  form: { status: 'interviewing', occurred_at: isoDate(), notes: '' },
+  today: isoDate(), // the newest date the API accepts, so the date input's max
   formError: null,
   request: latestRequest(),
 
@@ -29,6 +31,13 @@ export default (id) => ({
 
   get events() {
     return this.app?.events ?? [];
+  },
+
+  // The date of the newest update, the earliest the next one may have (the server refuses a
+  // date before it; the input's min only saves a round trip).
+  get latestEventDate() {
+    const latest = this.events[this.events.length - 1];
+    return latest ? latest.occurred_at.slice(0, 10) : '';
   },
 
   // The server only accepts deleting the newest event, and never the only one.
@@ -95,8 +104,13 @@ export default (id) => ({
     this.formError = null;
     try {
       const notes = this.form.notes.trim();
-      await api.createEvent(id, { status: this.form.status, ...(notes && { notes }) });
+      await api.createEvent(id, {
+        status: this.form.status,
+        ...(this.form.occurred_at && { occurred_at: this.form.occurred_at }),
+        ...(notes && { notes }),
+      });
       this.form.notes = '';
+      this.form.occurred_at = isoDate();
       await this.load({ quiet: true });
     } catch (err) {
       this.formError = describeError(err).message;
