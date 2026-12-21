@@ -24,6 +24,7 @@ marks the items suggested as blockers for the Pi.
 | OBS3 | Medium | **Done.** Don't log cancelled requests as errors, or count them as server errors (they are a 499) | False errors hide real ones | |
 | OBS4 | Low | **Done.** Collect only JobTrace's container logs | On the Pi it would also collect recall-dsa's and the monitoring logs | Yes |
 | OBS5 | Medium | **Done.** "Rate (per-route)" panel has a saved override hiding every real route | The panel shows none of the real traffic | |
+| OBS6 | Low | From the third review. **With the Pi deployment.** Dashboard queries have no `job` selector | On the Pi's shared Prometheus, another target with the same metric names would be mixed into the panels. Add it once the job name is fixed | |
 
 ## Backend logic
 
@@ -39,6 +40,7 @@ marks the items suggested as blockers for the Pi.
 | API8 | Low | **Done** (migration 000006). Database allows a missing round number or empty company | Manual edits can break the flow chart |
 | API9 | Low | **Won't fix.** `PATCH` can't set `notes` back to null | A missing value and `null` both mean "leave unchanged"; the frontend clears notes by sending `""` |
 | API10 | Low | **Decided: no rules.** Any status can follow any other | Loops are legitimate (a rejection reversed) and the Sankey draws them; see `DESIGN_DECISIONS.md` |
+| API11 | Low | From the third review. **Not doing for now.** The API takes dates as `2026-12-01` but returns them as `2026-12-01T00:00:00Z` | A client cannot send back what it read. The only client, the frontend, takes the first ten characters; changing it changes every response |
 
 ## Frontend
 

@@ -85,9 +85,23 @@ application created between 00:00 and 08:00 SGT was stamped with the previous da
 date is a business rule, so the timezone is named explicitly in the schema (like the
 `updated_at` trigger and the round index) instead of hidden in a server or connection
 setting that differs between machines, CI and Docker. Instants stay in UTC (`timestamptz`);
-only this derived date carries the timezone. The API cannot set `applied_at`, so any wrong
-existing rows can be recomputed exactly from `created_at`. A test inserts under a different
+only this derived date carries the timezone. A test inserts under a different
 session timezone and checks the result, and fails against the old default.
+
+**Rows written before migration `000004`** can hold the UTC date, a day behind. Migration `000007`
+converts their events to the Singapore date, so such a row shows an applied date one day before its
+"Applied" timeline entry. Do not recompute `applied_at` from `created_at`: since API1 the date can be
+chosen, and that would overwrite chosen dates. The first event holds the right date, and only an old
+row can differ from it, so this repairs exactly those (back up first):
+
+```sql
+UPDATE job_applications a SET applied_at = e.occurred_at
+FROM (SELECT DISTINCT ON (job_application_id) job_application_id, occurred_at
+      FROM application_events ORDER BY job_application_id, occurred_at, id) e
+WHERE e.job_application_id = a.id AND a.applied_at <> e.occurred_at;
+```
+
+The Pi starts with an empty database, so it is only needed if old data is ever imported.
 
 ## M2
 
@@ -253,7 +267,7 @@ and Loki has the full history.
 ### Log lines get trace_id and span_id from a slog handler
 
 `telemetry.NewTraceHandler` wraps the JSON handler in `main.go` and adds `trace_id` and `span_id` to
-any record whose context carries a span. The request log and `serverError` (then `logError`) use `InfoContext` and
+any record whose context carries a span. The request log and the handlers' error log use `InfoContext` and
 `ErrorContext` so the handler sees the context. `Tracing` also puts the request ID on the span, so
 a trace can be found from the ID the UI shows on a 500. The IDs stay in the JSON body, not Loki
 labels, for the same cardinality reason as `request_id`; no Alloy change was needed.
@@ -526,7 +540,7 @@ Statement coverage was 56% (`go test -coverpkg=./internal/...,./cmd/... -coverpr
 - The error branches of `RunMigrations` and the transaction errors inside the create functions.
 
 **Noticed on the way:** the three database setups (db, handler, and the probe test) repeated about
-fifteen lines; see "Repeated code" below (QA4).
+fifteen lines; see "Repeated code" above (QA4).
 
 ### Small API fixes: search text, offer rate, unknown paths, input limits
 
@@ -564,8 +578,8 @@ refuse mistakes and abuse rather than shape the data; a limit is one constant in
 **Found while checking:** only the very largest page number overflowed; others such as 92233720368547758
 returned an empty page. The cap covers both.
 
-**Not changed:** the form fields have no `maxlength` yet (UI work), and leading and trailing spaces
-are still stored as typed (API3).
+**Not changed then:** the form fields have no `maxlength` (later decided against, see "Frontend
+fixes"), and leading and trailing spaces were still stored as typed (names are trimmed since API3).
 
 ## Frontend fixes (UI1 to UI5)
 
