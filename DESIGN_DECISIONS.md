@@ -809,8 +809,9 @@ never builds. The image that was checked is the one pushed, not a second build.
   failed with `unknown blob` after the largest layer had uploaded: Docker checks a layer right after
   uploading it, and the likely cause, not proven, is that the registry is not ready to show it yet. A
   retry inside the job sends the same image, which a re-run of the job does not, since it builds again.
-  If this is not enough, the next step is to push with `skopeo`, which skips that check.
+  If this is not enough, the next step is to push with `skopeo`, which skips that check. The next run
+  published on its first try, so the failure comes and goes and the cause stays unconfirmed.
 
 **Checked:** on a PC (amd64), the job's commands passed, and an app with no migration files failed the
-start step; `actionlint` accepts the workflow. **Not covered until it runs on GitHub:** the ARM build
-and the publish step.
+start step; `actionlint` accepts the workflow. On GitHub the ARM build, start-up check and publish
+passed. **Not covered:** pulling the published image on the Pi.
