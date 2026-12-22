@@ -151,7 +151,7 @@ The main chat coordinates, plans and implements.
 | Agent | Model and effort | Role |
 |---|---|---|
 | Mira | Sonnet 5.5, high | Reports project status. Read-only: may build and run a copy, never edits the repo |
-| Nova | Opus 5.5, medium | Code review and second opinions. Never edits the repo |
+| Nova | Opus 5.6, high | Code review and second opinions. Never edits the repo |
 
 - Run them when I ask. Suggest it when a review or status check is due.
 - Only one agent uses Docker at a time.
