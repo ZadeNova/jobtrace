@@ -771,7 +771,7 @@ lose data; restoring a backup loses whatever was written since. Both stay possib
 dirty check fails them. The built image, given only migrations 1 to 6 on a version 7 database, started,
 answered `/readyz` and listed applications. **Not covered:** the real code of an earlier release.
 
-### Compose split and healthcheck
+### Compose split, healthcheck and dashboard filters
 
 **Split:** the Pi already runs Prometheus and Grafana, so ours would clash on ports 9090 and 3000 and
 cost memory. They are in `docker-compose.override.yml`, which Compose loads by itself, and the Pi's
@@ -785,6 +785,9 @@ request in the metrics, every 30 seconds.
 **Image name:** `ghcr.io/zadenova/jobtrace:${JOBTRACE_VERSION:-local}`. Tagged by commit ID rather
 than pinned by digest, because CI publishes each tag once.
 
+**Dashboard:** every query filters `job="jobtrace"`, since the Pi's Prometheus is shared, and the
+request panels leave out `/metrics`, `/healthz` and `/readyz`, which would drown real traffic.
+
 **Checked:** the rendered configuration differs from before only in the app's healthcheck and image; Pi
-mode needs no Grafana password; on a running stack the health
+mode needs no Grafana password; on a running stack every dashboard query returned data, and the health
 command failed with the database stopped.

@@ -66,7 +66,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "rate(http_requests_total{route!=\"GET /metrics\"}[5m])",
+                        "expr": "rate(http_requests_total{job=\"jobtrace\", route!~\"GET /(metrics|healthz|readyz)\"}[5m])",
                         "legendFormat": "__auto",
                         "range": true
                       }
@@ -183,7 +183,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "(sum(rate(http_requests_total{route!=\"GET /metrics\", status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_requests_total{route!=\"GET /metrics\"}[5m])) * 100",
+                        "expr": "(sum(rate(http_requests_total{job=\"jobtrace\", route!~\"GET /(metrics|healthz|readyz)\", status=~\"5..\"}[5m])) or vector(0)) / sum(rate(http_requests_total{job=\"jobtrace\", route!~\"GET /(metrics|healthz|readyz)\"}[5m])) * 100",
                         "legendFormat": "__auto",
                         "range": true
                       }
@@ -273,7 +273,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{route!=\"GET /metrics\"}[5m]))",
+                        "expr": "histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job=\"jobtrace\", route!~\"GET /(metrics|healthz|readyz)\"}[5m]))",
                         "legendFormat": "__auto",
                         "range": true
                       }
@@ -387,7 +387,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "sum(rate(http_requests_total{route!=\"GET /metrics\"}[5m]))",
+                        "expr": "sum(rate(http_requests_total{job=\"jobtrace\", route!~\"GET /(metrics|healthz|readyz)\"}[5m]))",
                         "legendFormat": "__auto",
                         "range": true
                       }
@@ -501,7 +501,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket{route!=\"GET /metrics\"}[5m])))",
+                        "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"jobtrace\", route!~\"GET /(metrics|healthz|readyz)\"}[5m])))",
                         "legendFormat": "p50",
                         "range": true
                       }
@@ -522,7 +522,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{route!=\"GET /metrics\"}[5m])))",
+                        "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"jobtrace\", route!~\"GET /(metrics|healthz|readyz)\"}[5m])))",
                         "legendFormat": "p95",
                         "range": true
                       }
@@ -543,7 +543,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{route!=\"GET /metrics\"}[5m])))",
+                        "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{job=\"jobtrace\", route!~\"GET /(metrics|healthz|readyz)\"}[5m])))",
                         "legendFormat": "p99",
                         "range": true
                       }
@@ -658,7 +658,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "go_sql_in_use_connections",
+                        "expr": "go_sql_in_use_connections{job=\"jobtrace\"}",
                         "legendFormat": "in use",
                         "range": true
                       }
@@ -679,7 +679,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "go_sql_open_connections",
+                        "expr": "go_sql_open_connections{job=\"jobtrace\"}",
                         "legendFormat": "open",
                         "range": true
                       }
@@ -700,7 +700,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "go_sql_max_open_connections",
+                        "expr": "go_sql_max_open_connections{job=\"jobtrace\"}",
                         "legendFormat": "max",
                         "range": true
                       }
@@ -814,7 +814,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "rate(go_sql_wait_count_total[5m])",
+                        "expr": "rate(go_sql_wait_count_total{job=\"jobtrace\"}[5m])",
                         "legendFormat": "waits/s",
                         "range": true
                       }
@@ -928,7 +928,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "rate(go_sql_wait_duration_seconds_total[5m]) / rate(go_sql_wait_count_total[5m])",
+                        "expr": "rate(go_sql_wait_duration_seconds_total{job=\"jobtrace\"}[5m]) / rate(go_sql_wait_count_total{job=\"jobtrace\"}[5m])",
                         "legendFormat": "avg wait",
                         "range": true
                       }
