@@ -20,7 +20,7 @@ January.
   tagged with the commit ID, after the tests pass.
 - **Done.** `backup.sh`: write to a temporary name, rename on success, only then delete backups older than 14
   days. Send a message if it fails.
-- `deploy.sh`: download, back up, start, wait until healthy. Save the version in `.env`. No automatic
+- **Done.** `deploy.sh`: download, back up, start, wait until healthy. Save the version in `.env`. No automatic
   rollback.
 - Grafana provisioning files for the Pi's existing Grafana.
 - Guide: setup, releasing, going back, restoring and recovering from a failed migration. The Pi's

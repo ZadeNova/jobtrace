@@ -1,7 +1,39 @@
 # Deploying JobTrace
 
-How to run JobTrace on the Raspberry Pi. Setup, releasing, going back and recovering from a failed
-migration are still to be written. Commands run in the repository folder on the Pi.
+How to run JobTrace on the Raspberry Pi. First-time setup and recovering from a failed migration are
+still to be written. Commands run in the repository folder on the Pi.
+
+## Releasing
+
+Push to `main`, wait for CI to go green, then on the Pi:
+
+```
+scripts/deploy.sh
+```
+
+It downloads the newest commit's image, backs up the database, checks out that commit, starts it and
+waits until it is healthy. If there is no image yet, or the backup fails, nothing changes. Restarting
+takes the app down for a few seconds.
+
+The Pi's checkout is left on the deployed commit, so do not `git pull` or edit files there: the script
+refuses to run over edited files. After changing `.env`, run it again. Containers whose settings did
+not change are left running, so to restart a stuck app use `docker compose restart app`.
+
+## Going back
+
+If a release does not become healthy, the script shows the app's log and the command to go back. **The
+app stays down until you run it.** To go back at any other time:
+
+```
+scripts/deploy.sh <commit>
+```
+
+- What has been deployed is listed in `~/jobtrace-backups/deployments.log`.
+- Only the last commit of each push has an image.
+- Only the code goes back. Your data stays as it is, and going back more than one release may not work,
+  because a migration only has to keep the release before it working.
+- If a migration failed halfway, going back does not help either; see the recovery steps (to be
+  written).
 
 ## Backups
 

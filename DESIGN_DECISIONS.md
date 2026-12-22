@@ -836,3 +836,23 @@ failure sends a Discord message.
 backup was pruned and a 10 day old one kept; with the database stopped the script failed, pruned nothing
 and sent its message to a local stand-in. **Not covered:** the Pi, cron, a real Discord webhook, file
 permissions, and restoring a backup from an older schema.
+
+### The deploy script
+
+**What:** `scripts/deploy.sh [commit]` downloads that commit's image, backs up, checks out the commit,
+saves it as `JOBTRACE_VERSION` in `.env`, and runs `up --wait`. It never builds on the Pi.
+
+- **Download first:** a missing image changes nothing.
+- **Checkout with the image:** the Compose and config files then match the code. Loki, Tempo or Alloy
+  is restarted if its config file changed, since Compose does not notice.
+- **The same command goes back and redeploys:** one path to learn and to test.
+- **No automatic rollback:** one user is present when deploying, and a rollback that runs by itself is
+  more code to get wrong. A failed release leaves the app down until the printed command is run.
+- **Refusals:** no `.env`, no `COMPOSE_FILE` in it, edited files, or a commit from before the script.
+- **One function, called at the end:** bash reads a script as it goes, and the checkout replaces the
+  file that is running.
+
+**Checked:** on a PC, with a copy of the repository standing in for GitHub, another for the Pi and a
+local registry for GHCR: a first deploy, an update that restarted Loki, a release that could not start,
+going back with the data intact, a commit with no image, a failed backup and each refusal. **Not
+covered:** the Pi, GHCR, and a release that changes the database schema.
