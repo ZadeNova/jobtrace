@@ -412,9 +412,8 @@ its admin password in its database, so changing `.env` later does nothing alone.
 so a test run from inside Postgres's own network namespace passes with any password. Password checks
 have to come from another container or the host's published port.
 
-**Still open:** on the Pi, where the existing Grafana is reused, `GRAFANA_ADMIN_PASSWORD` would still
-be demanded by the Compose file, because Compose checks every variable in the file whatever services
-are started. That is for the Pi deployment design (SEC1 and the Pi override) to settle. Secrets in
+**Settled later** by the Compose split (see that entry): the Pi does not load the file that asks for
+`GRAFANA_ADMIN_PASSWORD`. Secrets in
 `.env` can be read by anyone who can run `docker inspect` on the host; Kubernetes Secrets are the
 better home once we get there.
 
@@ -834,8 +833,8 @@ failure sends a Discord message.
 
 **Checked:** on a PC, a record deleted after a backup came back after the documented restore; a 20 day old
 backup was pruned and a 10 day old one kept; with the database stopped the script failed, pruned nothing
-and sent its message to a local stand-in. **Not covered:** the Pi, cron, a real Discord webhook, file
-permissions, and restoring a backup from an older schema.
+and sent its message to a local stand-in. **Not covered:** the Pi, a real Discord webhook, and restoring
+a backup from an older schema. Cron and file permissions were checked later on the stand-in Pi below.
 
 ### The deploy script
 
@@ -870,3 +869,17 @@ checkout into the existing monitoring stack, so a release updates the dashboard 
   A clashing name or uid stops Grafana from starting, which the guide says to check first.
 - **Its own Prometheus data source** rather than pointing the dashboard at the Pi's: the dashboard then
   refers to the same uid on both machines.
+
+### Rehearsal on a stand-in Pi
+
+A privileged Ubuntu container running Docker 29.8.0 and Compose 5.5.1, the Pi's versions, with copies of
+its monitoring files and Grafana 13.2.1. `DEPLOY.md` was followed there step by step. A container was
+needed because Docker Desktop cannot reproduce host networking with ports on `127.0.0.1`.
+
+**Checked:** first-time setup; ports bound as documented; backups from cron, readable by their owner
+only; all three data sources, every dashboard query and a log line to its trace, with the existing data
+source still the default; a release changing the dashboard and a data source file; a reboot; and two
+failed migrations, one that left nothing behind (version set back) and one with its own `COMMIT` that did
+(backup restored). Undoing the Grafana changes leaves the three data sources behind, which is harmless.
+
+**Not covered:** ARM, Tailscale, GHCR, a real Discord webhook, and the Pi's own Grafana database.

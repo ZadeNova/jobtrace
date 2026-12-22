@@ -22,18 +22,18 @@ January.
   days. Send a message if it fails.
 - **Done.** `deploy.sh`: download, back up, start, wait until healthy. Save the version in `.env`. No automatic
   rollback.
-- Grafana provisioning files for the Pi's existing Grafana.
-- Guide: setup, releasing, going back, restoring and recovering from a failed migration. The Pi's
-  checkout stays at the same commit as the image, and Loki, Tempo and Alloy are restarted when their
-  config changes, because Compose does not notice.
+- **Done.** Grafana provisioning files for the Pi's existing Grafana.
+- **Done.** Guide (`DEPLOY.md`): setup, releasing, going back, restoring and recovering from a failed
+  migration.
 
-**Done when:** a tested image is published, both scripts work on the PC, and a backup restore and a
-failed migration recovery have been rehearsed there.
+**Done on 2026-12-23:** a tested image is published, both scripts work, and a backup restore and a
+failed migration recovery were rehearsed on a stand-in Pi.
 
 ### 2. Deploy to the Pi
 
 - Make the published image public (once, by hand) and create `.env`.
-- Back up the monitoring files, deploy with an empty database, then connect Prometheus and Grafana.
+- Back up the monitoring files, deploy with an empty database, then connect Prometheus and Grafana,
+  following `DEPLOY.md`.
 - Schedule nightly backups and a weekly copy to the PC.
 - Alerts to Discord or Telegram: app down, and a count of server errors (such as 3 in 10 minutes).
 - Short README update: deployed, with a dashboard screenshot.
@@ -90,8 +90,8 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
   Recreate Grafana without pulling, so its version does not change.
 - Ports taken: 22, 3000, 8080 (recall-dsa), 9090, 9100. JobTrace uses 8081 at the Tailscale address,
   and 5432, 3100, 3200 and 12345 on 127.0.0.1.
-- Grafana data sources use `localhost` URLs. Add the Prometheus one with uid `prometheus`, under a new
-  name and not as the default, so existing dashboards are untouched.
+- Its new data sources are named `JobTrace ...` and none is the default, so existing dashboards are
+  untouched.
 - Add the scrape job to the Pi's own `prometheus.yml` (never to this repo), after backing it up.
 
 **Check when deploying**
