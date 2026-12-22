@@ -463,16 +463,12 @@ its Docker version exposes `127.0.0.1` ports to the LAN. Both are on the list in
   in CI noticed). A finding is a warning, not a failure: a new one can appear before a fixed Go
   version exists, and that should not turn every build red. Exit code 3 means "found something" and
   becomes a warning annotation; any other failure (the tool could not run) still fails the step.
-- **Image build:** a second job runs `docker build` so a broken Dockerfile fails in CI and not on the
-  Pi. Nothing is pushed.
+- **Image job:** a second job builds the image and tries it, then publishes it (see "Publishing the
+  image").
 
 **Why not `golangci-lint`:** it runs dozens of linters and needs a config file, which means more to
 maintain and style complaints to argue with. `staticcheck` is one tool with almost no settings
 (KISS); it can be swapped later.
-
-**Why amd64 only:** the runner is amd64, and building ARM64 there needs QEMU emulation, which makes
-every push slower. The code is the same on both and already cross-compiles for `linux/arm64`. ARM64
-images are added with the Kubernetes work.
 
 **Gotcha:** `govulncheck` is installed and run as a binary, not with `go run`, because `go run`
 turns every non-zero exit code into 1 and the warning branch would never match.
@@ -791,3 +787,25 @@ request panels leave out `/metrics`, `/healthz` and `/readyz`, which would drown
 **Checked:** the rendered configuration differs from before only in the app's healthcheck and image; Pi
 mode needs no Grafana password; on a running stack every dashboard query returned data, and the health
 command failed with the database stopped.
+
+### Publishing the image
+
+**What:** after the tests pass, a job on a GitHub ARM runner builds the image, starts it with Postgres
+using only the main Compose file, waits for the healthcheck, asks for the home page and the
+application list, and on a push to `main` publishes that image to GHCR, tagged with the commit ID.
+
+**Why:** the Pi downloads an image that has passed the tests and started on its own architecture, and
+never builds. The image that was checked is the one pushed, not a second build.
+
+- **ARM runner** (free for public repositories) rather than cross-compiling on amd64: an earlier note
+  here said ARM needed slow emulation, which was wrong for this Dockerfile. Cross-compiling would
+  build it, but could not start it on ARM. The amd64 build is no longer checked in CI; a PC builds it.
+- **Permissions:** the token is read-only except in this job, which may write packages. No secrets are
+  added and no third-party action is used.
+- **One push per commit:** an existing tag is left alone. If that check itself fails, the job would push
+  again, so this is a safeguard, not a guarantee.
+- **No `latest` tag:** the Pi always names a commit.
+
+**Checked:** on a PC (amd64), the job's commands passed, and an app with no migration files failed the
+start step; `actionlint` accepts the workflow. **Not covered until it runs on GitHub:** the ARM build
+and the publish step.

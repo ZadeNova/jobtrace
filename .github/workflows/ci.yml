@@ -9,6 +9,11 @@ on:
 # Third-party actions are pinned to a commit, because a tag such as v7 can be moved to
 # different code later. The tag is in the comment so the pin is readable. To update one,
 # look up the commit of the new tag and change both.
+
+# The token every run gets may only read the code, unless a job asks for more.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -82,13 +87,58 @@ jobs:
       - name: Test
         run: go test -race -p 1 ./...
 
-  # Builds the image so a broken Dockerfile fails here and not on the Pi. It is not pushed
-  # anywhere. amd64 only: the runner is amd64, and ARM64 comes with the Kubernetes work.
+  # Builds the image on ARM, as the Pi is, starts it with Postgres the way the Pi will, and checks
+  # it. On a push to main it then publishes that same image to GitHub's container registry, tagged
+  # with the commit ID. It runs only if the tests pass.
   image:
-    runs-on: ubuntu-latest
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Only the main Compose file, as on the Pi.
+      COMPOSE_FILE: docker-compose.yml
+      JOBTRACE_VERSION: ${{ github.sha }}
+      # A throwaway database that exists only during this job.
+      POSTGRES_USER: jobtrace
+      POSTGRES_PASSWORD: changeme
+      POSTGRES_DB: jobtrace
+      POSTGRES_PORT: 5432
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build image
-        run: docker build --pull -t jobtrace:ci .
+        run: docker compose build --pull app
+
+      # Fails unless the app becomes healthy, including when it crashes on startup. The timeout is a
+      # backstop for a start that hangs.
+      - name: Start app and database
+        run: docker compose up -d --wait --wait-timeout 120 app
+
+      # Healthy only means the database answers. These also need the frontend files and the
+      # tables the migrations create.
+      - name: Check the app answers
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8081/
+          curl --fail --silent --show-error http://127.0.0.1:8081/api/job-applications
+
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
+
+      # A commit that is already published is left alone, so running the job again cannot change
+      # what a commit ID points to.
+      - name: Publish image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/zadenova/jobtrace:$JOBTRACE_VERSION"
+          if docker manifest inspect "$image" > /dev/null 2>&1; then
+            echo "$image is already published"
+          else
+            docker compose push app
+          fi

@@ -26,7 +26,7 @@ not feature breadth.
 **Infrastructure**
 - Docker and Docker Compose
 - GitHub Actions CI: format, build, vet, `staticcheck`, `govulncheck` (warns only), tests with the
-  race detector, and an image build
+  race detector; then an ARM64 image that is started, checked and, from `main`, published to GHCR
 - Planned: Kubernetes (k3s) and a fuller CI pipeline
 
 ## Current phase
