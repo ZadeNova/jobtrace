@@ -16,7 +16,7 @@ January.
 - **Done.** Give the app a healthcheck on `/readyz` and an image name that takes a version.
 - **Done.** Dashboard: leave `/metrics`, `/healthz` and `/readyz` out of the panels, and filter on
   `job="jobtrace"`.
-- **Done**, not yet run on GitHub. CI: build on a GitHub ARM runner, start the image to check it, and publish it from `main` to GHCR,
+- Written, publishing not yet working on GitHub. CI: build on a GitHub ARM runner, start the image to check it, and publish it from `main` to GHCR,
   tagged with the commit ID, after the tests pass.
 - `backup.sh`: write to a temporary name, rename on success, only then delete backups older than 14
   days. Send a message if it fails.

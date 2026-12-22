@@ -805,6 +805,11 @@ never builds. The image that was checked is the one pushed, not a second build.
 - **One push per commit:** an existing tag is left alone. If that check itself fails, the job would push
   again, so this is a safeguard, not a guarantee.
 - **No `latest` tag:** the Pi always names a commit.
+- **The push is tried up to four times**, 10, 30 and 60 seconds apart. The first two runs on GitHub
+  failed with `unknown blob` after the largest layer had uploaded: Docker checks a layer right after
+  uploading it, and the likely cause, not proven, is that the registry is not ready to show it yet. A
+  retry inside the job sends the same image, which a re-run of the job does not, since it builds again.
+  If this is not enough, the next step is to push with `skopeo`, which skips that check.
 
 **Checked:** on a PC (amd64), the job's commands passed, and an app with no migration files failed the
 start step; `actionlint` accepts the workflow. **Not covered until it runs on GitHub:** the ARM build
