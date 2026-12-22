@@ -28,7 +28,7 @@ so the tool has something visual/usable beyond curl.
   the only one verified to contain Sankey (4.5 MB, 1.3 MB gzipped), and Go's file server does
   not compress, so it stays on the CDN and off the Pi. Consequence: the Stats chart needs the
   client to have internet access. (Newest Plotly on cdnjs, checked 2026-12-18, is 4.3.1;
-  moving there is a major jump, tracked as DEP4 in `TODO_FIXES.MD`, and means re-testing the
+  moving there is a major jump, listed in `PLAN.md`, and means re-testing the
   Sankey.) SRI: `sha384-TAqBiqItCr14J//ULLD26bSQ8Z6uPnlisSwkvWaqP8SCSiDkgR8jNknuAv8uxSOT`.
 - **No htmx.** Alpine plus `fetch()` against the existing JSON API. htmx expects HTML
   fragments from the server; adopting it would mean a second, HTML-rendering API surface in Go.

@@ -35,13 +35,9 @@ M0 to M3 (server, CRUD, search and stats, observability) and the frontend are do
 
 The bugs from the 2026-12-17 review and the follow-up reviews are fixed.
 
-1. Deploy to the Pi with Docker Compose: CI publishes the image, a script on the Pi deploys it.
-2. Show JobTrace's metrics, logs and traces in the Pi's existing Grafana (done together with 1).
-3. Kubernetes (k3s), for learning: practise on the PC first, then see whether the Pi can run it.
-   Choices made in 1 and 2 should not get in its way.
-
-Open issues are tracked in `code_review_fixes.md` (security, reliability, order of work) and
-`TODO_FIXES.MD` (everything else). The synthetic load generator is optional.
+The approved phases are in `PLAN.md`, with the open items, accepted risks and Pi facts: prepare the
+deployment, deploy to the Pi, Kubernetes (k3s) on the PC, then on the Pi, cleanup and README, and
+optionally automatic deployment. Choices made while deploying should not get in Kubernetes' way.
 
 ## Scope
 
@@ -138,7 +134,7 @@ interview.
    it is clear why it is empty. Say what you didn't verify.
 
 10. **Keep docs in sync.** Update in the same change: `README.md`, `DESIGN_DECISIONS.md`,
-    `code_review_fixes.md`, `TODO_FIXES.MD`, `frontend.md`, `design.md` and this file. Fix or
+    `PLAN.md`, `frontend.md`, `design.md` and this file. Fix or
     flag anything already out of date. Personal notes (`RESUME_*.md`) are exempt.
 
 ## Workflow

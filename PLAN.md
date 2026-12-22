@@ -1,0 +1,123 @@
+# Plan
+
+What is left to do, in order. Finished work is in the git history, and the reasons behind it are in
+[DESIGN_DECISIONS.md](DESIGN_DECISIONS.md). Older notes there cite item IDs such as `API3` or `QA4`;
+the lists they came from are in the git history too.
+
+Approved on 2026-12-23. Target: phases 1 and 2 done and phase 3 started by 2026-12-31, the rest in
+January.
+
+## Phases
+
+### 1. Prepare the deployment (repo)
+
+- Move Prometheus and Grafana into `docker-compose.override.yml`. A PC loads it by itself; the Pi
+  sets `COMPOSE_FILE=docker-compose.yml` to skip it.
+- Give the app a healthcheck on `/readyz` and an image name that takes a version.
+- Dashboard: leave `/metrics`, `/healthz` and `/readyz` out of the panels, and filter on
+  `job="jobtrace"`.
+- CI: build on a GitHub ARM runner, start the image to check it, and publish it from `main` to GHCR,
+  tagged with the commit ID, after the tests pass.
+- `backup.sh`: write to a temporary name, rename on success, only then delete backups older than 14
+  days. Send a message if it fails.
+- `deploy.sh`: download, back up, start, wait until healthy. Save the version in `.env`. No automatic
+  rollback.
+- Grafana provisioning files for the Pi's existing Grafana.
+- Guide: setup, releasing, going back, restoring and recovering from a failed migration. The Pi's
+  checkout stays at the same commit as the image, and Loki, Tempo and Alloy are restarted when their
+  config changes, because Compose does not notice.
+
+**Done when:** a tested image is published, both scripts work on the PC, and a backup restore and a
+failed migration recovery have been rehearsed there.
+
+### 2. Deploy to the Pi
+
+- Make the published image public (once, by hand) and create `.env`.
+- Back up the monitoring files, deploy with an empty database, then connect Prometheus and Grafana.
+- Schedule nightly backups and a weekly copy to the PC.
+- Alerts to Discord or Telegram: app down, and a count of server errors (such as 3 in 10 minutes).
+- Short README update: deployed, with a dashboard screenshot.
+
+**Done when:** it survives a reboot, one release has been gone back, a scheduled backup ran and was
+restored, a copy is on the PC, and stopping the app sends an alert and a recovery message. Only then
+enter real data.
+
+### 3. Kubernetes on the PC (k3d, test data only)
+
+- Namespace, ConfigMap, Secret, Deployment and Service; Postgres as a StatefulSet with a volume.
+- Probes, resource limits, non-root. Break things and debug them with `kubectl`.
+- Rolling update and rollback under load, measuring failed requests.
+- Backup CronJob and a restore.
+- CI starts a temporary k3d cluster, applies the files and waits for the app to be healthy.
+- Out of scope: Helm, Ingress, GitOps. No Secret values in the repo.
+- The published image is ARM only: build locally and import it into k3d.
+
+**Done when:** a fresh cluster starts from the repo with documented commands, a rolling update fails no
+requests, a bad release has been undone and a backup restored.
+
+### 4. Kubernetes on the Pi
+
+- Install k3s empty and wait an hour. Stop if less than about 1.4 GiB of memory is available.
+- Back up, stop the Compose copy, move the app and database. Then Loki, Tempo and Alloy (Alloy reads
+  logs through the Kubernetes API, without root or the Docker socket). Grafana and Prometheus stay on
+  Docker.
+- Reconnect: the Kubernetes backup stores its files outside k3s volumes, Prometheus gets the new
+  address, and logs keep the label `container="jobtrace-app"`.
+- Keep only the intended ports reachable, including k3s's own 6443 and 10250.
+- **Going back to Compose:** keep the old volume until this phase is accepted. Back up the k3s
+  database first, restore it into Compose, check it, and only then uninstall k3s. Uninstalling deletes
+  its data.
+
+**Done when:** after a day, at least 500 MiB is available, nothing was killed for memory, it survives
+a reboot, and backups, alerts, logs and traces work. Check memory again after a week.
+
+### 5. Cleanup and README
+
+Shorten the decision notes and put the main ones at the top. Small code tidy-ups. Design the README
+together.
+
+### 6. Automatic deployment (optional, last)
+
+A push that passes the tests deploys itself. GitHub joins the tailnet with workload identity
+federation, may reach only the Pi's SSH port, and uses a key that can run only the deploy step.
+
+## The Pi
+
+- 4 GB RAM (about 2.9 GiB available), 512 GB SSD, Ubuntu, aarch64. Docker 29.8.0, Compose 5.5.1.
+  Accessed over Tailscale.
+- Grafana 13.2.1, Prometheus and node exporter run from `~/homelab/monitoring/docker-compose.yml`:
+  `latest` images, host networking, named volumes, no Grafana provisioning mounts, one scrape job.
+  Recreate Grafana without pulling, so its version does not change.
+- Ports taken: 22, 3000, 8080 (recall-dsa), 9090, 9100. JobTrace uses 8081 at the Tailscale address,
+  and 5432, 3100, 3200 and 12345 on 127.0.0.1.
+- Grafana data sources use `localhost` URLs. Add the Prometheus one with uid `prometheus`, under a new
+  name and not as the default, so existing dashboards are untouched.
+- Add the scrape job to the Pi's own `prometheus.yml` (never to this repo), after backing it up.
+
+**Check when deploying**
+
+- The existing dashboards and scrape jobs still work.
+- After a reboot the app still binds to the Tailscale address. recall-dsa, bound the same way, has
+  come back before. If it fails, ask before changing how Docker starts.
+- `ss -tlnp` shows 8081 on the Tailscale address only, and 5432, 3100, 3200 and 12345 on 127.0.0.1.
+  Another tailnet device gets an answer from `/readyz`; a LAN device is refused.
+
+## Open items
+
+| Item | When |
+|---|---|
+| Loki, Tempo and Alloy have no `GOMEMLIMIT`, so they could be killed at their memory limit. Set about 75 to 80% of each limit from real Pi data | After a week on the Pi |
+| Grafana, Prometheus and node exporter on the Pi listen on every network, not only Tailscale. Check `sudo ufw status` | Phase 2 |
+| Plotly 2.35.0 is a major version behind; Alpine and the Docker images were not checked for updates | Not planned |
+| Synthetic load generator, against a separate database, never the real one. Set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1` for a load run | Optional |
+
+## Accepted risks and decisions not to change
+
+- **No login on the API.** Access is limited by the network.
+- **Alloy runs as root with the Docker socket.** Resolved if it moves to Kubernetes.
+- **The deployed Postgres also has an empty `jobtrace_test` database.** It is only reachable on
+  localhost.
+- `PATCH` cannot set `notes` back to null; sending `""` clears it.
+- Any status can follow any other.
+- Dates are sent as `2026-12-01` and returned as `2026-12-01T00:00:00Z`.
+- No frontend tests, since the project has no Node.

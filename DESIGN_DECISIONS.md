@@ -166,7 +166,7 @@ container. `level` becomes a Loki label; `request_id` stays in the JSON body and
 as `{container="jobtrace-app"} | json | request_id="<id>"`. Postgres, Grafana and the other
 containers log plain text and pass through unparsed.
 
-**Why:** `Phase_3.MD` originally called `request_id` the correlation *label*. A label value
+**Why:** an early plan originally called `request_id` the correlation *label*. A label value
 that is unique per request creates a new Loki stream per request, the standard
 high-cardinality mistake that bloats the index and slows queries. `level` has a handful of
 values, so it is safe and useful to filter on. Querying `request_id` from the body costs a
@@ -448,7 +448,7 @@ timings only).
 
 **Not yet checked:** the Pi itself (the Tailscale bind across a reboot, the LAN refusal) and whether
 its Docker version exposes `127.0.0.1` ports to the LAN. Both are on the list in
-`code_review_fixes.md`.
+`PLAN.md`.
 
 ### CI: pinned versions, static analysis, vulnerability scan and image build
 
