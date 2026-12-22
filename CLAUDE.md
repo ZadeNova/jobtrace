@@ -180,7 +180,8 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
 - Secrets live only in the gitignored `.env`. Compose reads required ones as `${VAR:?message}`, so a
   missing value stops it instead of falling back to a default.
 - Docker images (Compose and Dockerfile) are pinned to a version and a digest; never use `latest`.
-  To update one, change both the tag and the digest. CI actions are pinned to a commit, with the tag
+  To update one, change both the tag and the digest. JobTrace's own image is tagged with the commit
+  ID. CI actions are pinned to a commit, with the tag
   in a comment.
 - Log with `slog`; inside a request use `InfoContext` or `ErrorContext` so trace IDs are added.
 - Never edit an applied migration; add a new up and down pair.

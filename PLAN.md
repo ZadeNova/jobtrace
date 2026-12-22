@@ -11,9 +11,9 @@ January.
 
 ### 1. Prepare the deployment (repo)
 
-- Move Prometheus and Grafana into `docker-compose.override.yml`. A PC loads it by itself; the Pi
+- **Done.** Move Prometheus and Grafana into `docker-compose.override.yml`. A PC loads it by itself; the Pi
   sets `COMPOSE_FILE=docker-compose.yml` to skip it.
-- Give the app a healthcheck on `/readyz` and an image name that takes a version.
+- **Done.** Give the app a healthcheck on `/readyz` and an image name that takes a version.
 - Dashboard: leave `/metrics`, `/healthz` and `/readyz` out of the panels, and filter on
   `job="jobtrace"`.
 - CI: build on a GitHub ARM runner, start the image to check it, and publish it from `main` to GHCR,

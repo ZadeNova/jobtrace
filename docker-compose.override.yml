@@ -1,0 +1,47 @@
+# Prometheus and Grafana for running the whole stack on a PC. Compose reads this file together with
+# docker-compose.yml without being told. The Pi has its own Prometheus and Grafana and leaves it
+# out with COMPOSE_FILE=docker-compose.yml in its .env. Neither has a memory cap, being for a PC
+# only.
+
+# A YAML anchor does not reach across files, so the log limits are repeated from docker-compose.yml.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    container_name: jobtrace-prometheus
+    logging: *default-logging
+    restart: unless-stopped
+    volumes:
+      - "./observability/prometheus.yml:/etc/prometheus/prometheus.yml:z"
+      - "jobtrace_prometheus_data:/prometheus"
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    # Same minor version as the Pi's Grafana (13.2), which the dashboard was saved with.
+    image: grafana/grafana:13.2.8@sha256:21cd774902828eb975f41b9364031b109bddd60f497f7372162eb7727aaccbc4
+    container_name: jobtrace-grafana
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      # Grafana's login. It is only read the first time Grafana starts, when it creates its
+      # database; without it the login is admin / admin.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - "jobtrace_grafana_data:/var/lib/grafana"
+      - "./observability/grafana/provisioning/datasources/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:z"
+      - "./observability/grafana/provisioning/dashboards/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:z"
+      - "./observability/grafana/dashboards:/etc/grafana/dashboards:z"
+    depends_on:
+      - prometheus
+
+volumes:
+  jobtrace_prometheus_data:
+  jobtrace_grafana_data:

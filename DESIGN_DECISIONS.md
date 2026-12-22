@@ -770,3 +770,21 @@ lose data; restoring a backup loses whatever was written since. Both stay possib
 **Checked:** tests for a newer database, a dirty one and missing files; removing the version check or the
 dirty check fails them. The built image, given only migrations 1 to 6 on a version 7 database, started,
 answered `/readyz` and listed applications. **Not covered:** the real code of an earlier release.
+
+### Compose split and healthcheck
+
+**Split:** the Pi already runs Prometheus and Grafana, so ours would clash on ports 9090 and 3000 and
+cost memory. They are in `docker-compose.override.yml`, which Compose loads by itself, and the Pi's
+`.env` sets `COMPOSE_FILE=docker-compose.yml`. Compose profiles were tried first and rejected: a
+disabled service still demanded `GRAFANA_ADMIN_PASSWORD`.
+
+**Healthcheck:** asks `/readyz`, so healthy means the app can reach its database and `up --wait` can
+judge a release. Docker does not restart an unhealthy container. Each check is one log line and one
+request in the metrics, every 30 seconds.
+
+**Image name:** `ghcr.io/zadenova/jobtrace:${JOBTRACE_VERSION:-local}`. Tagged by commit ID rather
+than pinned by digest, because CI publishes each tag once.
+
+**Checked:** the rendered configuration differs from before only in the app's healthcheck and image; Pi
+mode needs no Grafana password; on a running stack the health
+command failed with the database stopped.
