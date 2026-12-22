@@ -18,7 +18,7 @@ January.
   `job="jobtrace"`.
 - **Done.** CI: build on a GitHub ARM runner, start the image to check it, and publish it from `main` to GHCR,
   tagged with the commit ID, after the tests pass.
-- `backup.sh`: write to a temporary name, rename on success, only then delete backups older than 14
+- **Done.** `backup.sh`: write to a temporary name, rename on success, only then delete backups older than 14
   days. Send a message if it fails.
 - `deploy.sh`: download, back up, start, wait until healthy. Save the version in `.env`. No automatic
   rollback.

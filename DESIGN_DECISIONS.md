@@ -815,3 +815,24 @@ never builds. The image that was checked is the one pushed, not a second build.
 **Checked:** on a PC (amd64), the job's commands passed, and an app with no migration files failed the
 start step; `actionlint` accepts the workflow. On GitHub the ARM build, start-up check and publish
 passed. **Not covered:** pulling the published image on the Pi.
+
+### Backups
+
+**What:** `scripts/backup.sh` takes a `pg_dump` in custom format through the Postgres container, reads it
+back with `pg_restore`, renames it into `~/jobtrace-backups`, then deletes backups older than 14 days. A
+failure sends a Discord message.
+
+- **Dumps, not a copy of the data volume:** a dump is consistent while the database is running and can be
+  restored into a newer Postgres.
+- **Temporary name, then rename:** a half-written file is never mistaken for a backup.
+- **Delete only after success:** if backups quietly fail for weeks, the last good one stays.
+- **No database password in the script:** it uses the container's own login.
+- **Outside the repository:** personal data cannot be committed or end up in the public image.
+- **Discord** over email and Telegram: one address to set up, and Grafana supports it for the alerts.
+- **Restore into an empty database** rather than over the old one, so nothing a newer migration added is
+  left behind. The current state is backed up first.
+
+**Checked:** on a PC, a record deleted after a backup came back after the documented restore; a 20 day old
+backup was pruned and a 10 day old one kept; with the database stopped the script failed, pruned nothing
+and sent its message to a local stand-in. **Not covered:** the Pi, cron, a real Discord webhook, file
+permissions, and restoring a backup from an older schema.
