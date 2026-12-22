@@ -31,12 +31,18 @@ failed migration recovery were rehearsed on a stand-in Pi.
 
 ### 2. Deploy to the Pi
 
+- Before changing anything: the read-only checks in `DEPLOY.md`, then a reboot to see that everything
+  on the Pi comes back today. Reboot again after the app is deployed and after Grafana is connected.
 - Make the published image public (once, by hand) and create `.env`.
 - Back up the monitoring files, deploy with an empty database, then connect Prometheus and Grafana,
   following `DEPLOY.md`.
 - Schedule nightly backups and a weekly copy to the PC.
-- Alerts to Discord or Telegram: app down, and a count of server errors (such as 3 in 10 minutes).
-- Short README update: deployed, with a dashboard screenshot.
+- Alerts to Discord: app down for about 2 minutes, so a release does not set it off, and a count of
+  server errors (such as 3 in 10 minutes). The webhook address never goes in the repository. If the
+  rules are files mounted from the checkout, never go back past the commit that added them.
+- Short README update: deployed, with a dashboard screenshot that shows no address or personal data.
+- Going back needs a second published release; the alerts or README commit provides it.
+- Delete the test applications before entering real data.
 
 **Done when:** it survives a reboot, one release has been gone back, a scheduled backup ran and was
 restored, a copy is on the PC, and stopping the app sends an alert and a recovery message. Only then
@@ -97,8 +103,8 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 **Check when deploying**
 
 - The existing dashboards and scrape jobs still work.
-- After a reboot the app still binds to the Tailscale address. recall-dsa, bound the same way, has
-  come back before. If it fails, ask before changing how Docker starts.
+- After a reboot the app still answers at the Tailscale address. `DEPLOY.md` sets
+  `net.ipv4.ip_nonlocal_bind=1` for the case where Docker starts before Tailscale.
 - `ss -tlnp` shows 8081 on the Tailscale address only, and 5432, 3100, 3200 and 12345 on 127.0.0.1.
   Another tailnet device gets an answer from `/readyz`; a LAN device is refused.
 
@@ -114,6 +120,8 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 ## Accepted risks and decisions not to change
 
 - **No login on the API.** Access is limited by the network.
+- **A device on the home network could reach the app** by routing to the Tailscale address through
+  the Pi. It takes someone who is already on that network and knows the address.
 - **Alloy runs as root with the Docker socket.** Resolved if it moves to Kubernetes.
 - **The deployed Postgres also has an empty `jobtrace_test` database.** It is only reachable on
   localhost.

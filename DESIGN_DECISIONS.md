@@ -888,6 +888,15 @@ failed migrations, one that left nothing behind (version set back) and one with 
 
 A second review, before anything ran on the Pi.
 
+- **`net.ipv4.ip_nonlocal_bind=1` on the Pi.** The app is published on the Tailscale address only, and
+  if Docker starts before that address exists the container fails to start and is never retried. The
+  setting lets Docker bind it anyway. Making Docker wait for Tailscale was the alternative: it changes
+  how every container on the Pi starts, and `tailscaled` running does not mean it has its address yet.
+  The cost is that a mistyped address no longer raises an error.
 - **Postgres healthcheck asks over TCP** (`pg_isready -h 127.0.0.1`). On a first start the image runs
   a temporary server that listens only on its socket, and the old check could pass against it, so
   `deploy.sh` would start a backup too early.
+- **Grafana's data is backed up before its Compose file is edited.** Its dashboards and users are the
+  only existing data on the Pi that the setup touches. The archive keeps file ownership, so it can be
+  put back as it was.
+- **Do not move `~/jobtrace`:** Grafana mounts single files from it and may not start without them.

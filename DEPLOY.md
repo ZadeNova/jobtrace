@@ -3,6 +3,31 @@
 How to run JobTrace on the Raspberry Pi. Commands run in the repository folder on the Pi,
 `~/jobtrace`, unless a step says otherwise.
 
+## Before you start
+
+Run these on the Pi. They change nothing; keep the output.
+
+```
+docker ps -a
+docker info --format '{{.ServerVersion}} {{.DockerRootDir}}'
+free -m
+df -h /
+swapon --show
+tailscale ip -4
+systemctl is-active cron
+sudo ufw status
+ss -tln
+```
+
+- `docker ps` works without `sudo`, which the scripts need.
+- None of the containers updates others by itself, as Watchtower would.
+- `free` shows about 2900 available, and `cron` says `active`.
+- Log in to Grafana and make sure its password is not still `admin`. It will show JobTrace's logs.
+- Do not switch `ufw` on without allowing SSH first, or you can lock yourself out.
+
+Then run `sudo reboot` and check that recall-dsa, Grafana, Prometheus and node exporter all come
+back. If something fails to come back later, you will know it was working before.
+
 ## First-time setup
 
 The Pi needs Docker with Compose, git and Tailscale.
@@ -40,15 +65,28 @@ The Pi needs Docker with Compose, git and Tailscale.
    | `DISCORD_WEBHOOK_URL` | See [Backups](#backups) |
    | `GRAFANA_ADMIN_PASSWORD` | Leave empty |
 
-5. Deploy: `scripts/deploy.sh`
-6. Check it:
+5. Let Docker use the Tailscale address before it exists. After a reboot Docker can start before
+   Tailscale has given the Pi its address; the app then fails to start, and Docker does not try
+   again. This Linux setting prevents that:
+
+   ```
+   echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/99-jobtrace.conf
+   sudo sysctl --system
+   ```
+
+   It applies to the whole Pi. One side effect: a mistyped `APP_BIND_ADDRESS` no longer gives an
+   error, the app just cannot be reached. To undo it, delete that file and run
+   `sudo sysctl net.ipv4.ip_nonlocal_bind=0`.
+6. Deploy: `scripts/deploy.sh`
+7. Check it:
    - `curl http://<tailscale-address>:8081/readyz` answers `ok`.
    - `ss -tln` shows 8081 on the Tailscale address only, and 5432, 3100, 3200 and 12345 on
      `127.0.0.1`.
    - Another device on your tailnet can open `http://<tailscale-address>:8081`, and a device that is
      only on your home network cannot.
-7. [Connect Prometheus and Grafana](#connecting-prometheus-and-grafana).
-8. [Set up backups](#backups).
+8. Run `sudo reboot`, and check that `/readyz` still answers and the other services came back.
+9. [Connect Prometheus and Grafana](#connecting-prometheus-and-grafana).
+10. [Set up backups](#backups).
 
 ## Connecting Prometheus and Grafana
 
@@ -62,10 +100,21 @@ These steps change the monitoring stack that already runs on the Pi, so they run
    cp prometheus.yml prometheus.yml.bak
    ```
 
-2. In Grafana, open Connections, Data sources. No data source may already be called `JobTrace ...`,
+2. Back up Grafana's own data: your dashboards, users and settings. Grafana is down for the few
+   seconds this takes. The file holds password hashes, so it is made readable by you only.
+
+   ```
+   docker compose stop grafana
+   (umask 077 && docker run --rm --volumes-from grafana --entrypoint tar grafana/grafana:latest -C /var/lib/grafana -czf - . > grafana-data.tar.gz)
+   docker compose start grafana
+   tar -tzf grafana-data.tar.gz | grep grafana.db
+   ```
+
+   The last command must print `./grafana.db`.
+3. In Grafana, open Connections, Data sources. No data source may already be called `JobTrace ...`,
    and none may have the uid `prometheus`, `loki` or `tempo` (the uid is the last part of its page
    address). If one does, stop here: Grafana would not start.
-3. Under `scrape_configs:` in `prometheus.yml`, add the following. The job name must be `jobtrace`,
+4. Under `scrape_configs:` in `prometheus.yml`, add the following. The job name must be `jobtrace`,
    because the dashboard filters on it.
 
    ```yaml
@@ -74,14 +123,14 @@ These steps change the monitoring stack that already runs on the Pi, so they run
          - targets: ['<tailscale-address>:8081']
    ```
 
-4. Check the file, and only if it passes, restart Prometheus:
+5. Check the file, and only if it passes, restart Prometheus:
 
    ```
    docker run --rm --entrypoint promtool -v "$PWD/prometheus.yml:/check.yml:ro" prom/prometheus:latest check config /check.yml
    docker compose restart prometheus
    ```
 
-5. In `docker-compose.yml`, add three lines to the `volumes:` of the `grafana` service:
+6. In `docker-compose.yml`, add three lines to the `volumes:` of the `grafana` service:
 
    ```yaml
          - ../../jobtrace/observability/grafana/pi/datasources.yml:/etc/grafana/provisioning/datasources/jobtrace.yml:ro
@@ -89,28 +138,48 @@ These steps change the monitoring stack that already runs on the Pi, so they run
          - ../../jobtrace/observability/grafana/dashboards:/etc/grafana/dashboards:ro
    ```
 
-6. Recreating Grafana uses whatever `grafana/grafana:latest` is on the Pi now. These two commands
-   should print the same ID. If they do not, a newer Grafana has been downloaded and the next
-   command would upgrade it.
+   **From now on, do not move or delete `~/jobtrace`.** Grafana reads these from it, and without
+   them it may not start at all, taking your other dashboards with it. To remove JobTrace, take
+   these lines out first and recreate Grafana.
+7. Recreating Grafana uses whatever `grafana/grafana:latest` is on the Pi now. These two commands
+   should print the same ID.
 
    ```
    docker inspect --format '{{.Image}}' grafana
    docker image inspect --format '{{.Id}}' grafana/grafana:latest
    ```
 
-7. Recreate Grafana only, without downloading anything. Its dashboards and users are kept.
+   If they differ, a newer Grafana has been downloaded, and the next step would upgrade it. First
+   give the running one a name of its own, then change `image:` under `grafana` in
+   `docker-compose.yml` to `grafana/grafana:current`:
+
+   ```
+   docker tag "$(docker inspect --format '{{.Image}}' grafana)" grafana/grafana:current
+   ```
+
+8. Recreate Grafana only, without downloading anything. Its dashboards and users are kept.
 
    ```
    docker compose up -d --no-deps --pull never grafana
    ```
 
-8. Check: your own dashboards still work, the three `JobTrace` data sources pass "Save & test", and
-   the JobTrace dashboard shows data after you have used the app.
+9. Check: your own dashboards still work, the three `JobTrace` data sources pass "Save & test", and
+   the JobTrace dashboard shows data after you have used the app. Then `sudo reboot` and check once
+   more.
 
-To undo: copy the two `.bak` files back, then run
-`docker compose up -d --no-deps --pull never grafana` and `docker compose restart prometheus`. The
-dashboard goes, but the three `JobTrace` data sources stay in Grafana, unused. They do no harm, and
+To undo: copy the two `.bak` files back (if you changed `image:` in step 7, change it again), then
+run `docker compose up -d --no-deps --pull never grafana` and `docker compose restart prometheus`.
+The dashboard goes, but the three `JobTrace` data sources stay in Grafana, unused. They do no harm, and
 doing these steps again works with them there.
+
+Only if Grafana's own dashboards or users are damaged, put its data back as it was in step 2.
+Anything changed in Grafana since then is lost:
+
+```
+docker compose stop grafana
+docker run --rm -i --user 0 --volumes-from grafana --entrypoint tar grafana/grafana:latest -C /var/lib/grafana -xzf - < grafana-data.tar.gz
+docker compose start grafana
+```
 
 ## Releasing
 
@@ -126,11 +195,23 @@ takes the app down for a few seconds.
 
 The Pi's checkout is left on the deployed commit, so do not `git pull` or edit files there: the script
 refuses to run over edited files. After changing `.env`, run it again. Containers whose settings did
-not change are left running, so to restart a stuck app use `docker compose restart app`.
+not change are left running, so to restart a stuck app use `docker compose restart app`. If it is
+unreachable after a reboot, see [that section](#if-the-app-is-unreachable-after-a-reboot) instead.
 
 A release that changes the JobTrace dashboard shows up in Grafana within a minute. One that changes
 `observability/grafana/pi/datasources.yml` needs `docker compose restart grafana` in
 `~/homelab/monitoring`.
+
+## If the app is unreachable after a reboot
+
+If the app could not get its address while the Pi was starting, `docker compose restart app` and
+`docker compose up -d` leave it with no network, restarting over and over. Create it again:
+
+```
+docker compose up -d --force-recreate app
+```
+
+Then check step 5 of the first-time setup was done.
 
 ## Going back
 
