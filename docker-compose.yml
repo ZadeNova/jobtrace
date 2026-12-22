@@ -123,7 +123,9 @@ services:
       - "jobtrace_pgdata:/var/lib/postgresql/data"
       - "./docker/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:z"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      # -h 127.0.0.1 asks over the network. On its first start Postgres runs a temporary server for
+      # setup that only listens on its local socket, and it must not count as healthy.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 5

@@ -883,3 +883,11 @@ failed migrations, one that left nothing behind (version set back) and one with 
 (backup restored). Undoing the Grafana changes leaves the three data sources behind, which is harmless.
 
 **Not covered:** ARM, Tailscale, GHCR, a real Discord webhook, and the Pi's own Grafana database.
+
+### Fixes from the review before the first deployment
+
+A second review, before anything ran on the Pi.
+
+- **Postgres healthcheck asks over TCP** (`pg_isready -h 127.0.0.1`). On a first start the image runs
+  a temporary server that listens only on its socket, and the old check could pass against it, so
+  `deploy.sh` would start a backup too early.
