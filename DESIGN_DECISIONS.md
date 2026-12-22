@@ -856,3 +856,17 @@ saves it as `JOBTRACE_VERSION` in `.env`, and runs `up --wait`. It never builds 
 local registry for GHCR: a first deploy, an update that restarted Loki, a release that could not start,
 going back with the data intact, a commit with no image, a failed backup and each refusal. **Not
 covered:** the Pi, GHCR, and a release that changes the database schema.
+
+### The Pi's Grafana
+
+**What:** `observability/grafana/pi/datasources.yml` gives the Grafana already on the Pi three data
+sources. The dashboard and its provider file are the PC's, unchanged. They are mounted from the Pi's
+checkout into the existing monitoring stack, so a release updates the dashboard by itself.
+
+- **A second data source file**, about 40 lines that repeat the PC's. The addresses, names and default
+  differ. One file for both would mean renaming the PC's data sources, which its existing volume
+  refuses, to save little.
+- **Names start with `JobTrace`, and none is the default,** so nothing already in that Grafana changes.
+  A clashing name or uid stops Grafana from starting, which the guide says to check first.
+- **Its own Prometheus data source** rather than pointing the dashboard at the Pi's: the dashboard then
+  refers to the same uid on both machines.

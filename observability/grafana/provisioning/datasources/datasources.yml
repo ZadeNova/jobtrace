@@ -1,3 +1,5 @@
+# The PC stack's data sources. The Pi's are in ../../pi/datasources.yml: a change to the links
+# between them goes in both.
 apiVersion: 1
 
 datasources:

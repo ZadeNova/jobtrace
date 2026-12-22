@@ -1,0 +1,51 @@
+# JobTrace's data sources for the Grafana that already runs on the Pi. DEPLOY.md says how it is
+# mounted. ../provisioning/datasources/datasources.yml is the same three for the PC stack, so a
+# change to the links between them goes in both.
+#
+# What differs here:
+#   - The addresses are localhost: the Pi's Grafana runs on the host network, not on JobTrace's.
+#   - The names start with "JobTrace". Grafana matches a provisioned data source by name, so a
+#     plain "Prometheus" would take over the one already there.
+#   - None is the default, so the Pi's existing dashboards are not affected.
+# The uids are what the dashboard refers to, so they are the same as on the PC.
+apiVersion: 1
+
+datasources:
+  - name: JobTrace Prometheus
+    type: prometheus
+    access: proxy
+    url: http://localhost:9090
+    uid: prometheus
+    isDefault: false
+
+  - name: JobTrace Loki
+    type: loki
+    access: proxy
+    url: http://localhost:3100
+    uid: loki
+    isDefault: false
+    jsonData:
+      # "Open trace" link on a log line. $$ is how a literal $ is written in provisioning files.
+      derivedFields:
+        - name: trace_id
+          matcherRegex: '"trace_id":"(\w+)"'
+          url: '$${__value.raw}'
+          urlDisplayLabel: Open trace
+          datasourceUid: tempo
+
+  - name: JobTrace Tempo
+    type: tempo
+    access: proxy
+    url: http://localhost:3200
+    uid: tempo
+    isDefault: false
+    jsonData:
+      # "Related logs" link on a span.
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: '-1m'
+        spanEndTimeShift: '1m'
+        filterByTraceID: false
+        filterBySpanID: false
+        customQuery: true
+        query: '{container="jobtrace-app"} | json | trace_id="$${__trace.traceId}"'
