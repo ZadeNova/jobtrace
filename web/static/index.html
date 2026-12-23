@@ -412,7 +412,7 @@
 
               <section class="section" aria-labelledby="stats-flow">
                 <h2 id="stats-flow">Application flow</h2>
-                <div class="sankey" x-ref="sankey" x-show="chartStatus !== 'failed'"></div>
+                <div class="table-scroll" x-show="chartStatus !== 'failed'"><div class="sankey" x-ref="sankey"></div></div>
                 <p class="meta" x-show="chartStatus === 'pending'">Loading the chart…</p>
                 <p class="meta" x-show="chartStatus === 'failed'">
                   Couldn’t draw the chart, so the flow is shown as a table only.
@@ -427,7 +427,7 @@
                         <template x-for="edge in flow" :key="edge.from + '>' + edge.to">
                           <tr>
                             <td x-text="$fmt.stageLabel(edge.from)"></td>
-                            <td x-text="$fmt.stageLabel(edge.to)"></td>
+                            <td x-text="$fmt.stageLabel(edge.to, edge.from)"></td>
                             <td class="num" x-text="edge.count"></td>
                           </tr>
                         </template>

@@ -72,11 +72,11 @@ func TestGetApplicationFlowHandler(t *testing.T) {
 	// A new application has only its "applied" event, so it is waiting for an update.
 	found := false
 	for _, e := range edges {
-		if e.From == "applied" && e.To == jobtracedb.FlowNoUpdateYet && e.Count >= 1 {
+		if e.From == "applied" && e.To == jobtracedb.FlowWaiting && e.Count >= 1 {
 			found = true
 		}
 	}
 	if !found {
-		t.Errorf("edges = %+v, want applied -> %s with a count of at least 1", edges, jobtracedb.FlowNoUpdateYet)
+		t.Errorf("edges = %+v, want applied -> %s with a count of at least 1", edges, jobtracedb.FlowWaiting)
 	}
 }

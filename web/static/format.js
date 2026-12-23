@@ -75,18 +75,32 @@ export function eventTitle(event) {
     : statusLabel(event.status);
 }
 
-// Sankey stage names from /api/stats/flow: interviewing_round_2 -> "Interview 2".
-export function stageLabel(stage) {
-  const round = /^interviewing_round_(\d+)$/.exec(stage);
-  if (round) return `Interview ${round[1]}`;
-  if (stage === 'no_update_yet') return 'No update yet';
+// The boxes of the Sankey that applications move through, singular and plural.
+const STEP_NAMES = {
+  applied: ['Application', 'Applications'],
+  assessment: ['Assessment', 'Assessments'],
+  interviewing: ['Interview', 'Interviews'],
+  offer: ['Offer', 'Offers'],
+};
+
+// Display name of a stage from /api/stats/flow. from is the stage the flow came from, which changes
+// what an end is called: waiting after applying is no reply, and withdrawing after an offer is
+// declining it. count picks "1 Interview" or "2 Interviews".
+export function stageLabel(stage, from = '', count = 2) {
+  if (stage in STEP_NAMES) return STEP_NAMES[stage][count === 1 ? 0 : 1];
+  if (stage === 'waiting') {
+    if (from === 'applied') return 'No reply yet';
+    return from === 'offer' ? 'Deciding' : 'Still waiting';
+  }
+  if (from === 'offer' && stage === 'withdrawn') return 'Declined';
+  if (from === 'offer' && stage === 'rejected') return 'Offer pulled';
   return statusLabel(stage);
 }
 
 // Which status colour a Sankey stage uses.
 export function stageStatus(stage) {
-  if (stage.startsWith('interviewing_round_')) return 'interviewing';
-  if (stage === 'no_update_yet') return 'applied';
+  if (stage === 'waiting') return 'applied';
+  if (stage === 'accepted') return 'offer'; // same colour: the label tells them apart
   return stage;
 }
 

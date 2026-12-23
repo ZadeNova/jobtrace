@@ -59,9 +59,9 @@ so the tool has something visual/usable beyond curl.
     — an application's status is derived from its latest event, so changing status
     means logging a new event (the body takes an optional `occurred_at`, a `YYYY-MM-DD` date)
   - `GET /api/stats/summary` (totals + interview/offer rates), `GET /api/stats/flow`
-    (`{from, to, count}` edges; one node per interview round, `interviewing_round_N`; plus a
-    synthetic `applied` → `no_update_yet` edge for applications with no update after
-    applied, so the Applied node adds up to the total)
+    (`{from, to, count}` edges; the stages are `applied`, `assessment`, `interviewing` (all rounds
+    together) and `offer`, then how it ended, or `waiting` where it has not, so every path ends
+    somewhere)
   - `GET /api/job-applications/{id}` also returns `next_statuses`, what may be added now (`[]` once
     the application has ended). The statuses and their order are in `internal/db/status_order.go`; a
     status that cannot follow the latest one is a `409`.
@@ -131,10 +131,14 @@ Answers "what is happening with my job search right now?" using existing endpoin
 
 ### Stats
 
-- Sankey: one node per interview round, labelled "Interview N" (the API sends
-  `interviewing_round_N`; formatting labels is presentation only). The `no_update_yet`
-  stage is labelled "No update yet". Hover shows counts;
-  Plotly's built-in hover highlighting is enough.
+- Sankey: laid out like the job-search diagrams people post, to be readable in a screenshot.
+  Applications move right, one column per stage (Applications, Assessments, Interviews, Offers, then
+  what became of the offers); a stage nobody has reached gets no column. Interview rounds are one
+  stage (each application's timeline still shows them). What stopped at a stage ends in the next
+  column with its own node: "No reply yet" (straight from Applied) or "Still waiting", Rejected,
+  Ghosted, Withdrawn. An offer ends as Accepted, Deciding, Declined or Offer pulled. Every node
+  shows its count, first and in bold. Hover shows the path and count. It shows counts only, no
+  company names.
 - Rates: interview rate, offer rate of total, offer rate of interviews.
 - Status breakdown chart from `/api/stats/status-breakdown`.
 - Empty analytics: a plain explanation instead of empty charts.
@@ -228,6 +232,13 @@ Answers "what is happening with my job search right now?" using existing endpoin
   rather than patching local state, so round numbers and current status are always the server's.
   If the server refuses a delete (`409`, another tab added an event), its message is shown and the
   timeline refreshes.
+- **The flow chart places its own nodes** (`layoutFlow` in `stats.js`, Plotly's `arrangement:
+  'fixed'`), because Plotly's automatic layout crossed ribbons. Each stage's ends sit beside it, and
+  each stage starts below the ribbons that skip over its column, with a gap, so those run along the
+  top without crossing or merging. The one crossing left: an offer straight after an assessment,
+  while others went on to interviews. One application is at most 70px tall (the chart is 140 to 440px, taller only
+  for many ends in one column), and columns are at least 170px wide: the chart scrolls sideways on a
+  narrow screen, and the page does not.
 - **Stats.** Plotly is injected with the pinned URL and SRI hash the first time the page opens and
   never on other pages. If the CDN is unreachable, or Plotly throws while drawing, the chart area says
   "Couldn’t draw the chart, so the flow is shown as a table only" with a Retry, and the rest of the page

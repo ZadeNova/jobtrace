@@ -107,6 +107,8 @@ The Pi starts with an empty database, so it is only needed if old data is ever i
 
 ### `/api/stats/flow` includes a synthetic `no_update_yet` edge
 
+Later replaced by the `waiting` stage: see [The flow follows one path per application](#the-flow-follows-one-path-per-application).
+
 The flow query appends an `applied` → `no_update_yet` edge counting applications whose only
 event is the initial `applied` one.
 
@@ -933,3 +935,27 @@ common stage for software internships, and counting it as an interview inflated 
 `accepted` exists because "offer" meant both "still deciding" and "took it"; declining is
 `withdrawn` after an offer. The previous release can still be started: it reads the new values as
 text. The down migration fails while either exists, so it cannot lose one.
+
+### The flow follows one path per application
+
+`GetApplicationFlow` builds each application's path in Go (`flowPath`): applied, an assessment,
+interviews, an offer no interview came after, then either how it ended or `waiting`. Only the latest event can end a
+path, so histories written before the rules, or by the previous release, still draw and count once.
+It replaced a `LAG()` query that drew every neighbouring pair of events. The ends add up to the
+number of applications and match the status breakdown. **Cost:** every event is read into the app,
+which is nothing for one person's job search.
+
+**Interview rounds are one stage in the chart.** A column per round made six or more columns,
+repeated "Still waiting" in each, and was hard to read. **Trade-off:** the chart no longer says who
+reached round 2; each application's timeline does.
+
+### The chart places its own nodes
+
+Plotly's automatic layout pushed all ends to the right edge and crossed ribbons. The page now sets
+every node's position, following the usual job-search Sankey: each stage's ends beside it, counts on
+the labels. **Relies on:** Plotly 2.35.0 choosing the height of one application as it does today,
+which `buildSankey` steers with `node.pad`; re-check the chart if Plotly is upgraded.
+
+**Checked** in headless Chrome against demo data (31 applications) and made-up cases of 2, 24 and
+325 applications, in both themes and on a 390px screen. One crossing is left, for an offer straight
+after an assessment while others went on to interviews. There are no JavaScript tests; `flowPath` and the status table are tested in Go.

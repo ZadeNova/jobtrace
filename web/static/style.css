@@ -398,7 +398,7 @@ textarea { min-height: 5.5rem; resize: vertical; }
 input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* ---------- Stats ---------- */
-.sankey { height: 440px; }
+.sankey { height: 440px; } /* stats.js makes it taller and wider when the flow needs it */
 .flow-table { margin-top: var(--space-3); }
 .flow-table summary { cursor: pointer; color: var(--link); width: fit-content; }
 .flow-table .table-scroll { margin-top: var(--space-3); max-width: 40rem; }
@@ -419,6 +419,5 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .bars .count { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 640px) {
-  .sankey { height: 520px; }
   .field.short { max-width: none; }
 }

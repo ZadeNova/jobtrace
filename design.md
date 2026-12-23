@@ -138,7 +138,7 @@ Tokens:
 Layout:
 
 - **Page:** `max-width: 1200px; margin: var(--space-8) auto; padding-inline: var(--space-4)`. Never let the body scroll horizontally.
-- **Breakpoint:** one, at `640px`. Below it multi-column form rows go single-column, the nav wraps, buttons reach a 2.5rem touch height, and the Sankey grows taller (520px). The two applications tables become stacked rows (section 4, Tables); other tables stay plain tables inside `.table-scroll`.
+- **Breakpoint:** one, at `640px`. Below it multi-column form rows go single-column, the nav wraps, buttons reach a 2.5rem touch height, and The two applications tables become stacked rows (section 4, Tables); other tables stay plain tables inside `.table-scroll`.
 - **Density:** this is a daily-use tool, so it is compact and table-first. Table cells use `padding: var(--space-2) var(--space-3)`; content is left-aligned, with no centered layouts.
 - **Primitives** (flex, `flex-wrap: wrap`): `.figures` (gap `--space-6`), `.field-row` (children `flex: 1; min-width: 220px`), `.filter-bar`, `.form-actions`, `.pagination` (space-between).
 - **Tables** (desktop): wrapped in `.table-scroll` (`overflow-x: auto`); left-aligned, top-aligned, 1px bottom borders only, no zebra, no vertical rules.
@@ -194,9 +194,11 @@ Layout:
 - Plotly cannot read CSS variables. Read the resolved token values with `getComputedStyle(document.documentElement)` when rendering and re-render when the theme changes.
 - Transparent paper and plot background, font family `--font-sans`, text colour `--text`, gridlines `--border`, `displaylogo: false`, `responsive: true`.
 - **Sankey only:** Plotly draws the Sankey and nothing else; the status breakdown is plain HTML (Status bars). Pin Plotly to `2.35.0` (verify any pin resolves before relying on it).
-- Node colour = the stage's `--status-*` token; all interview rounds (`interviewing_round_N`) use `--status-interviewing`, and `no_update_yet` uses `--status-applied`. Node thickness 14, padding 16, no node outline. Labels are 15px at weight 500 in `--text`, with a text-shadow halo in `--bg` (the same colour stacked three times at 3px blur) because they sit on translucent ribbons and would otherwise lose contrast wherever ribbons cross. Height 440px (520px under 640px wide).
+- Node colour = the stage's `--status-*` token; `waiting` uses `--status-applied` and `accepted` uses `--status-offer`. Node thickness 14, no node outline. Labels put the count first, in bold ("**8** Assessments"), 15px in `--text`, with a text-shadow halo in `--bg` (the same colour stacked three times at 3px blur) because they sit on translucent ribbons. The halo is on the labels only (the trace's `textfont`): on the hover box it blurred the text.
+- Node positions are ours, not Plotly's: see `frontend.md`. Height 140 to 440px by the number of applications (18px between the nodes of a column), columns at least 170px, scrolling sideways inside its own box.
+- The hover box is `--surface-bg` with a `--border-control` border and `--text`, whatever the ribbon under it.
 - **Links are coloured by their destination node** at 35% alpha, so bands leaving the same node stay distinguishable and overlapping flows stay legible.
-- Hover shows counts: a node shows its label and "N applications" on a second line; a link shows "<from> → <to>" and "N applications". Stage labels are formatted for display (`interviewing_round_2` → "Interview 2", `no_update_yet` → "No update yet").
+- Hover shows counts: a node shows its label and "N applications" on a second line; a link shows "<from> → <to>" and "N applications". Stage labels are formatted for display (the stages applications pass through are plural, "Interviews", or singular for a count of 1; `waiting` is "No reply yet" from Applied, "Deciding" from Offer, else "Still waiting"; from Offer, `withdrawn` is "Declined" and `rejected` "Offer pulled").
 - Label values directly (or in the tooltip); do not rely on colour or a legend alone.
 - **If the chart cannot be drawn** (the script did not load, or Plotly threw), the chart area is replaced by a `.meta` line, "Couldn’t draw the chart, so the flow is shown as a table only.", with a small secondary Retry button. The flow table below it carries the same data.
 

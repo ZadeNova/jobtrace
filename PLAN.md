@@ -43,6 +43,9 @@ failed migration recovery were rehearsed on a stand-in Pi.
 - Short README update: deployed, with a dashboard screenshot that shows no address or personal data.
 - Going back needs a second published release; the alerts or README commit provides it.
 - Delete the test applications before entering real data.
+- Added after using the deployed app (2026-12-24): the status order is enforced, `assessment` and
+  `accepted` are statuses (migration `000008`), and the flow chart was redrawn. Releasing it serves as the second
+  release.
 
 **Done when:** it survives a reboot, one release has been gone back, a scheduled backup ran and was
 restored, a copy is on the PC, and stopping the app sends an alert and a recovery message. Only then
@@ -117,6 +120,7 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 | Item | When |
 |---|---|
 | Loki, Tempo and Alloy have no `GOMEMLIMIT`, so they could be killed at their memory limit. Set about 75 to 80% of each limit from real Pi data | After a week on the Pi |
+| Proposed, not approved: log the route and drop successful health checks; rework the dashboard; add an error counter that starts at 0; have the Pi's Prometheus watch Alloy, for the "no logs" alert | Before the alerts |
 | Plotly 2.35.0 is a major version behind; Alpine and the Docker images were not checked for updates | Not planned |
 | Synthetic load generator, against a separate database, never the real one. Set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1` for a load run | Optional |
 

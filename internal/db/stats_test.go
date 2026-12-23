@@ -48,7 +48,7 @@ func TestGetStatusBreakdown(t *testing.T) {
 	}
 }
 
-func TestGetApplicationFlow_NoUpdateYet(t *testing.T) {
+func TestGetApplicationFlow_Waiting(t *testing.T) {
 	edgeCount := func(from, to string) int {
 		edges, err := GetApplicationFlow(t.Context(), testDB)
 		if err != nil {
@@ -62,8 +62,8 @@ func TestGetApplicationFlow_NoUpdateYet(t *testing.T) {
 		return 0
 	}
 
-	waitingBefore := edgeCount("applied", FlowNoUpdateYet)
-	interviewBefore := edgeCount("applied", "interviewing_round_1")
+	waitingBefore := edgeCount("applied", FlowWaiting)
+	interviewBefore := edgeCount("applied", "interviewing")
 
 	waiting, err := CreateJobApplication(t.Context(), testDB, "Flow Waiting", "Role", nil, nil)
 	if err != nil {
@@ -86,10 +86,10 @@ func TestGetApplicationFlow_NoUpdateYet(t *testing.T) {
 
 	// Only the application with a single event is "no update yet"; the one that moved
 	// contributes a real transition instead.
-	if got := edgeCount("applied", FlowNoUpdateYet) - waitingBefore; got != 1 {
-		t.Errorf("applied -> %s delta = %d, want 1", FlowNoUpdateYet, got)
+	if got := edgeCount("applied", FlowWaiting) - waitingBefore; got != 1 {
+		t.Errorf("applied -> %s delta = %d, want 1", FlowWaiting, got)
 	}
-	if got := edgeCount("applied", "interviewing_round_1") - interviewBefore; got != 1 {
-		t.Errorf("applied -> interviewing_round_1 delta = %d, want 1", got)
+	if got := edgeCount("applied", "interviewing") - interviewBefore; got != 1 {
+		t.Errorf("applied -> interviewing delta = %d, want 1", got)
 	}
 }

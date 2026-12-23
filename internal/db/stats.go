@@ -1,9 +1,11 @@
 package db
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 )
 
 type FunnelSummary struct {
@@ -60,62 +62,100 @@ func GetFunnelSummary(ctx context.Context, db *sql.DB) (FunnelSummary, error) {
 	return s, nil
 }
 
-// FlowNoUpdateYet is a synthetic stage: applications whose only event is the initial
-// "applied" one. Without it they have no consecutive event pair, so they would be missing
-// from the flow and the "applied" node would not add up to the total.
-const FlowNoUpdateYet = "no_update_yet"
+// FlowWaiting is a synthetic stage: where an application that has not ended yet stops. With it
+// every application's path ends in exactly one place, so the ends add up to the total.
+const FlowWaiting = "waiting"
 
+// flowPath is the route one application takes through the flow chart. statuses are oldest first.
+// The steps are applied, an assessment, interviews (one stage, however many rounds) and an offer
+// that no interview came after. The path ends at the latest status if that ended the application,
+// and at FlowWaiting if it has not. Only the latest status can end it, so histories from before
+// the status order was enforced still draw.
+func flowPath(statuses []string) []string {
+	var assessed, interviewed, offered bool
+	for _, status := range statuses {
+		switch status {
+		case "assessment":
+			assessed = true
+		case "interviewing":
+			interviewed, offered = true, false
+		case "offer":
+			offered = true
+		}
+	}
+
+	path := []string{"applied"}
+	if assessed {
+		path = append(path, "assessment")
+	}
+	if interviewed {
+		path = append(path, "interviewing")
+	}
+	if offered {
+		path = append(path, "offer")
+	}
+
+	last := ""
+	if len(statuses) > 0 {
+		last = statuses[len(statuses)-1]
+	}
+	switch last {
+	case "accepted", "rejected", "withdrawn", "ghosted":
+		return append(path, last)
+	default:
+		return append(path, FlowWaiting)
+	}
+}
+
+// GetApplicationFlow counts, for each pair of neighbouring stages, the applications that went
+// from one to the other. The result is ordered by count, then by name.
 func GetApplicationFlow(ctx context.Context, db *sql.DB) ([]FlowEdge, error) {
-	rows, err := db.QueryContext(ctx, `
-		WITH labeled_events AS (
-			SELECT
-				id,
-				job_application_id,
-				occurred_at,
-				CASE
-					WHEN status = 'interviewing' THEN 'interviewing_round_' || round_number
-					ELSE status
-				END AS stage
-			FROM application_events
-		)
-		SELECT from_stage, to_stage, count
-		FROM (
-			SELECT from_stage, to_stage, COUNT(*) AS count
-			FROM (
-				SELECT
-					LAG(stage) OVER (PARTITION BY job_application_id ORDER BY occurred_at, id) AS from_stage,
-					stage AS to_stage
-				FROM labeled_events
-			) transitions
-			WHERE from_stage IS NOT NULL
-			GROUP BY from_stage, to_stage
-
-			UNION ALL
-
-			SELECT 'applied', $1, COUNT(*)
-			FROM job_applications ja
-			WHERE (SELECT COUNT(*) FROM application_events ae WHERE ae.job_application_id = ja.id) = 1
-			HAVING COUNT(*) > 0
-		) edges
-		ORDER BY count DESC, from_stage, to_stage
-	`, FlowNoUpdateYet)
+	rows, err := db.QueryContext(ctx,
+		`SELECT job_application_id, status
+		 FROM application_events ORDER BY job_application_id, occurred_at, id`)
 	if err != nil {
 		return nil, fmt.Errorf("querying application flow: %w", err)
 	}
 	defer rows.Close()
 
-	edges := []FlowEdge{}
-	for rows.Next() {
-		var e FlowEdge
-		if err := rows.Scan(&e.From, &e.To, &e.Count); err != nil {
-			return nil, fmt.Errorf("scanning flow edge: %w", err)
+	counts := map[FlowEdge]int{} // keyed by From and To, with Count left 0
+	countPath := func(statuses []string) {
+		if len(statuses) == 0 {
+			return
 		}
-		edges = append(edges, e)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterating flow edges: %w", err)
+		path := flowPath(statuses)
+		for i := 1; i < len(path); i++ {
+			counts[FlowEdge{From: path[i-1], To: path[i]}]++
+		}
 	}
 
+	var current int64
+	var statuses []string
+	for rows.Next() {
+		var id int64
+		var status string
+		if err := rows.Scan(&id, &status); err != nil {
+			return nil, fmt.Errorf("scanning flow event: %w", err)
+		}
+		if id != current {
+			countPath(statuses)
+			current, statuses = id, statuses[:0]
+		}
+		statuses = append(statuses, status)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating flow events: %w", err)
+	}
+	countPath(statuses)
+
+	edges := []FlowEdge{}
+	for edge, count := range counts {
+		edge.Count = count
+		edges = append(edges, edge)
+	}
+	slices.SortFunc(edges, func(a, b FlowEdge) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), cmp.Compare(a.From, b.From), cmp.Compare(a.To, b.To))
+	})
 	return edges, nil
 }
 
