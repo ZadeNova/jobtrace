@@ -198,6 +198,9 @@ It downloads the newest commit's image, backs up the database, checks out that c
 waits until it is healthy. If there is no image yet, or the backup fails, nothing changes. Restarting
 takes the app down for a few seconds.
 
+Then check that logs are still collected, since Alloy has no health check:
+`curl http://127.0.0.1:12345/-/ready` answers `Alloy is ready.`
+
 The Pi's checkout is left on the deployed commit, so do not `git pull` or edit files there: the script
 refuses to run over edited files. After changing `.env`, run it again. Containers whose settings did
 not change are left running, so to restart a stuck app use `docker compose restart app`. If it is
@@ -228,6 +231,10 @@ scripts/deploy.sh <commit>
 ```
 
 - What has been deployed is listed in `~/jobtrace-backups/deployments.log`.
+- Going back also brings back that commit's memory limits. Commits before `92dfeba` give Alloy too
+  little to start on the Pi, while the script still says `running`. After going back to one, run
+  `docker update --memory 384m --memory-swap 768m jobtrace-alloy` and
+  `docker compose restart alloy`, then check it as under [Releasing](#releasing).
 - Only the last commit of each push has an image.
 - Only the code goes back. Your data stays as it is, and going back more than one release may not work,
   because a migration only has to keep the release before it working.

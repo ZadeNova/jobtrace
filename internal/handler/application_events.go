@@ -94,6 +94,64 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 	}
 }
 
+// The status is not here: it cannot be changed, and decodeJSON refuses a key it does not know.
+type updateApplicationEventRequest struct {
+	Notes      *string `json:"notes"`
+	OccurredAt *string `json:"occurred_at"`
+}
+
+func UpdateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		jobApplicationID, ok := pathID(w, r, "id")
+		if !ok {
+			return
+		}
+
+		eventID, ok := pathID(w, r, "event_id")
+		if !ok {
+			return
+		}
+
+		var req updateApplicationEventRequest
+		if !decodeJSON(w, r, &req) {
+			return
+		}
+
+		if msg := firstTextProblem(textField{"notes", req.Notes, maxNotesChars}); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+
+		occurredOn, msg := parseDateField("occurred_at", req.OccurredAt)
+		if msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
+
+		event, err := jobtracedb.UpdateApplicationEvent(r.Context(), db, jobApplicationID, eventID, req.Notes, occurredOn)
+		if err != nil {
+			if writeDateProblem(w, "occurred_at", err) {
+				return
+			}
+
+			if errors.Is(err, sql.ErrNoRows) {
+				writeError(w, http.StatusNotFound, "application event not found")
+				return
+			}
+
+			if errors.Is(err, jobtracedb.ErrFirstEventNotEditable) {
+				writeError(w, http.StatusConflict, err.Error())
+				return
+			}
+
+			serverError(w, r, "update_application_event_handler failed", "failed to update application event", err)
+			return
+		}
+
+		writeJSON(w, http.StatusOK, event)
+	}
+}
+
 func DeleteApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		jobApplicationID, ok := pathID(w, r, "id")

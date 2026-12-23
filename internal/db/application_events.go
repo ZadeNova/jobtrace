@@ -107,6 +107,79 @@ func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID in
 	return event, nil
 }
 
+// ErrFirstEventNotEditable is returned for the "applied" event, which belongs to the application:
+// UpdateJobApplication moves its date.
+var ErrFirstEventNotEditable = errors.New("the first update is changed by editing the application")
+
+// UpdateApplicationEvent changes the notes and date of an event; nil leaves a field as it is. The
+// status cannot be changed: that is done by deleting the latest event and adding another. The date
+// must stay between the events before and after it and cannot be in the future, so the order of
+// the history, and with it the round numbers and the current status, never changes. A missing
+// application or event gives sql.ErrNoRows.
+func UpdateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID, eventID int64, notes *string, occurredOn *time.Time) (ApplicationEvent, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return ApplicationEvent{}, fmt.Errorf("beginning transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// The same lock as for adding an event, so the neighbours read below cannot change.
+	var lockedID int64
+	err = tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
+	if err != nil {
+		return ApplicationEvent{}, fmt.Errorf("locking job application: %w", err)
+	}
+
+	var previous, next sql.NullTime
+	err = tx.QueryRowContext(ctx,
+		`SELECT previous, next FROM (
+			SELECT id, LAG(occurred_at) OVER history AS previous, LEAD(occurred_at) OVER history AS next
+			FROM application_events WHERE job_application_id = $1
+			WINDOW history AS (ORDER BY occurred_at, id)
+		 ) neighbours WHERE id = $2`, jobApplicationID, eventID,
+	).Scan(&previous, &next)
+	if err != nil {
+		return ApplicationEvent{}, fmt.Errorf("finding the event: %w", err)
+	}
+	if !previous.Valid {
+		return ApplicationEvent{}, ErrFirstEventNotEditable
+	}
+
+	if occurredOn != nil {
+		today, err := todaySGT(ctx, tx)
+		if err != nil {
+			return ApplicationEvent{}, err
+		}
+		if occurredOn.After(today) {
+			return ApplicationEvent{}, ErrDateInFuture
+		}
+		if occurredOn.Before(previous.Time) {
+			return ApplicationEvent{}, &DateOrderError{Field: "occurred_at", Limit: previous.Time}
+		}
+		if next.Valid && occurredOn.After(next.Time) {
+			return ApplicationEvent{}, &DateOrderError{Field: "occurred_at", Limit: next.Time, Following: true}
+		}
+	}
+
+	var event ApplicationEvent
+	err = tx.QueryRowContext(ctx,
+		`UPDATE application_events
+		 SET notes = COALESCE($1, notes), occurred_at = COALESCE($2::date, occurred_at)
+		 WHERE id = $3
+		 RETURNING id, job_application_id, status, round_number, occurred_at, notes`,
+		notes, occurredOn, eventID,
+	).Scan(&event.ID, &event.JobApplicationID, &event.Status, &event.RoundNumber, &event.OccurredAt, &event.Notes)
+	if err != nil {
+		return ApplicationEvent{}, fmt.Errorf("updating application event: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return ApplicationEvent{}, fmt.Errorf("committing transaction: %w", err)
+	}
+
+	return event, nil
+}
+
 // ErrEventNotDeletable is returned when deleting an event would break the
 // application's history: only the latest event can go, and never the only one.
 var ErrEventNotDeletable = errors.New("only the latest event can be deleted, and never the only event")

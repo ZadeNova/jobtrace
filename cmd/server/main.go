@@ -129,6 +129,7 @@ func main() {
 
 	// Handlers for Applications events
 	mux.HandleFunc("POST /api/job-applications/{id}/events", handler.CreateApplicationEventHandler(db))
+	mux.HandleFunc("PATCH /api/job-applications/{id}/events/{event_id}", handler.UpdateApplicationEventHandler(db))
 	mux.HandleFunc("DELETE /api/job-applications/{id}/events/{event_id}", handler.DeleteApplicationEventHandler(db))
 
 	// Handlers for Aggregation/Stats

@@ -39,9 +39,12 @@ func writeDateProblem(w http.ResponseWriter, field string, err error) bool {
 	var order *jobtracedb.DateOrderError
 	if errors.As(err, &order) {
 		limit := order.Limit.Format("2006-01-02")
-		if order.Field == "applied_at" {
+		switch {
+		case order.Field == "applied_at":
 			writeError(w, http.StatusConflict, "applied_at cannot be after the first update, which is dated "+limit)
-		} else {
+		case order.Following:
+			writeError(w, http.StatusConflict, order.Field+" cannot be after the next update, which is dated "+limit)
+		default:
 			writeError(w, http.StatusConflict, order.Field+" cannot be before the previous update, which is dated "+limit)
 		}
 		return true

@@ -92,6 +92,7 @@ export const api = {
   updateApplication: (id, body) => request('PATCH', `/job-applications/${id}`, { body }),
   deleteApplication: (id) => request('DELETE', `/job-applications/${id}`),
   createEvent: (id, body) => request('POST', `/job-applications/${id}/events`, { body }),
+  updateEvent: (id, eventId, body) => request('PATCH', `/job-applications/${id}/events/${eventId}`, { body }),
   deleteEvent: (id, eventId) => request('DELETE', `/job-applications/${id}/events/${eventId}`),
   summary: (signal) => request('GET', '/stats/summary', { signal }),
   flow: (signal) => request('GET', '/stats/flow', { signal }),

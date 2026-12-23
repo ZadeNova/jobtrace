@@ -133,6 +133,5 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 - **The deployed Postgres also has an empty `jobtrace_test` database.** It is only reachable on
   localhost.
 - `PATCH` cannot set `notes` back to null; sending `""` clears it.
-- Any status can follow any other.
 - Dates are sent as `2026-12-01` and returned as `2026-12-01T00:00:00Z`.
 - No frontend tests, since the project has no Node.

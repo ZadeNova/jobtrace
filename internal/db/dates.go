@@ -13,12 +13,14 @@ import (
 var ErrDateInFuture = errors.New("date is in the future")
 
 // DateOrderError is returned when a date would put an application's history out of order. For an
-// event ("occurred_at") Limit is the date of the event before it, which it must not precede. For
-// the application's own date ("applied_at") Limit is the date of its first update, which it must
-// not follow.
+// event ("occurred_at") Limit is the date of the event before it, which it must not precede, or
+// with Following set the date of the event after it, which it must not pass. For the
+// application's own date ("applied_at") Limit is the date of its first update, which it must not
+// follow.
 type DateOrderError struct {
-	Field string
-	Limit time.Time
+	Field     string
+	Limit     time.Time
+	Following bool
 }
 
 func (e *DateOrderError) Error() string {

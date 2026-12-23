@@ -138,7 +138,7 @@ Tokens:
 Layout:
 
 - **Page:** `max-width: 1200px; margin: var(--space-8) auto; padding-inline: var(--space-4)`. Never let the body scroll horizontally.
-- **Breakpoint:** one, at `640px`. Below it multi-column form rows go single-column, the nav wraps, buttons reach a 2.5rem touch height, and The two applications tables become stacked rows (section 4, Tables); other tables stay plain tables inside `.table-scroll`.
+- **Breakpoint:** one, at `640px`. Below it multi-column form rows go single-column, the nav wraps, buttons reach a 2.5rem touch height, and the two applications tables become stacked rows (section 4, Tables); other tables stay plain tables inside `.table-scroll`.
 - **Density:** this is a daily-use tool, so it is compact and table-first. Table cells use `padding: var(--space-2) var(--space-3)`; content is left-aligned, with no centered layouts.
 - **Primitives** (flex, `flex-wrap: wrap`): `.figures` (gap `--space-6`), `.field-row` (children `flex: 1; min-width: 220px`), `.filter-bar`, `.form-actions`, `.pagination` (space-between).
 - **Tables** (desktop): wrapped in `.table-scroll` (`overflow-x: auto`); left-aligned, top-aligned, 1px bottom borders only, no zebra, no vertical rules.
@@ -170,7 +170,7 @@ Layout:
 
 **Status bars** (`.bars`, Stats) — one row per status, in the order the API returns: status indicator (8.5rem column), a 6px `--radius-sm` track in `--border` with a fill in the status colour scaled to the largest count, and the count right-aligned, bold and tabular. Built in plain HTML/CSS, not Plotly.
 
-**Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line (the dot has a 3px `--bg` border to open a gap in the line; no shadow), the event title ("Interview 2"), date (mono), and notes (prose). The "Undo" button (which deletes the event) appears only on the latest one when there is more than one, and is a small secondary button. The add-update form sits below the timeline.
+**Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line (the dot has a 3px `--bg` border to open a gap in the line; no shadow), the event title ("Interview 2"), date (mono), and notes (prose). Every event except "Applied" has a small secondary "Edit" button, which opens a `.form` under the event (date, notes, Save and Cancel). The "Undo" button (which deletes the event) appears only on the latest one when there is more than one, and is small and secondary too. The add-update form sits below the timeline.
 
 **Detail** — the header holds the company (`h1`), the role beneath it, and small secondary Edit and Delete buttons on the right; below it a `.facts` row (Status, Applied, Last update: `--text-xs` muted label over the value, mono for dates). Then Timeline, the add-update form (`.form`: fields stacked, 40rem wide, starting with the **Choice buttons**), and the application notes. Deleting the application uses the same inline **Confirm** as an event.
 

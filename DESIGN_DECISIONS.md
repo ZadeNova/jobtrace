@@ -967,3 +967,10 @@ visible and nobody has to translate an event into a status name. A click only se
 update" saves. They are native radio buttons drawn as buttons, so the keyboard and the `required`
 check need no code. Removing the latest update is called "Undo", which is what it is used for. The
 chart can be saved as a PNG with Plotly's own export, so no new dependency.
+
+**An update's notes and date can be edited** (`PATCH .../events/{event_id}`), because notes are often
+written after the event, and removing later updates to reach an earlier one lost work. The date must
+stay between its neighbours, checked under the same row lock as adding, so the history order, the
+round numbers and the current status cannot change. The status cannot be edited: that would need
+every later step rechecked. The "Applied" event is refused, since `applied_at` on the application
+moves it.

@@ -402,6 +402,7 @@ textarea { min-height: 5.5rem; resize: vertical; }
 .timeline-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: 1.75rem; }
 .timeline-title { font-weight: 600; }
 .timeline .prose { margin-top: var(--space-1); }
+.timeline-edit { margin-top: var(--space-3); }
 
 .form { display: flex; flex-direction: column; gap: var(--space-4); max-width: 40rem; }
 .field.short { max-width: 14rem; }

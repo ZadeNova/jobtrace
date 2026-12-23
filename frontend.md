@@ -55,7 +55,8 @@ so the tool has something visual/usable beyond curl.
   - `GET/POST /api/job-applications`, `GET/PATCH/DELETE /api/job-applications/{id}`
     (PATCH edits company, role, notes and `applied_at`; create takes `applied_at` too; list accepts `status`, `company`,
     `role_title`, `applied_after`, `applied_before`)
-  - `POST /api/job-applications/{id}/events`, `DELETE /api/job-applications/{id}/events/{event_id}`
+  - `POST /api/job-applications/{id}/events`, `DELETE /api/job-applications/{id}/events/{event_id}`,
+    `PATCH` on the same path (changes `notes` and `occurred_at` only; `409` for the `applied` event)
     — an application's status is derived from its latest event, so changing status
     means logging a new event (the body takes an optional `occurred_at`, a `YYYY-MM-DD` date)
   - `GET /api/stats/summary` (totals + interview/offer rates), `GET /api/stats/flow`
@@ -119,6 +120,11 @@ Answers "what is happening with my job search right now?" using existing endpoin
   button reads "Undo" and is replaced by "Undo this update? Undo / Cancel"); show the server's `409`
   message if it still refuses. The client never calculates or previews round numbers;
   the round appears after the event is created.
+- Edit on every update except "Applied" (the application's own Edit changes that date): an inline
+  form under it with the date and notes, one open at a time, Escape or Cancel to close. The date
+  input is limited to the dates of the updates before and after it (today after the latest), and the
+  server enforces the same. The status is not editable; that is Undo. A refusal is shown in the form,
+  which keeps what was typed. Focus moves to the date when it opens and back to Edit when it closes.
 - Add-status-update: an inline form on this page ("What happened?" buttons, a Date input, optional
   notes). There is one button for each of the server's `next_statuses`, worded as an event ("Got an
   interview", "Got another interview", "I withdrew"; after an offer "Accepted", "Declined", "Offer
@@ -177,8 +183,8 @@ Answers "what is happening with my job search right now?" using existing endpoin
   (no chart library); Stats holds the Sankey and charts, so the Sankey exists in one place.
 - **Events are logged on the detail page only,** via an inline form (no modals or drawers
   in v1). Create and edit are their own routes. List rows stay read-only.
-- **Events can be deleted** from the timeline, behind a confirmation. There is no event
-  update endpoint, so delete-then-re-add is the only way to correct a mistake.
+- **Events can be undone and edited** on the timeline. "Undo" deletes the latest one, behind a
+  confirmation. "Edit" changes an event's notes and date; a wrong status is undone and added again.
 - **Event deletion is restricted server-side** (built): only an
   application's latest event can be deleted, and never its only event; otherwise `409`.
   This avoids round-number gaps and a null `current_status`. The check and the delete must
@@ -199,7 +205,7 @@ Answers "what is happening with my job search right now?" using existing endpoin
   bytes that are not valid UTF-8 are refused too, in the search parameters as well. The form fields do
   not set `maxlength` yet, so an over-long value comes back as that 400.
 - **A request body with a key the API does not take is a 400** whose message names the key
-  (`unknown field "compnay"`), for create, update and add-event, so a typo is not a silent no-op. The
+  (`unknown field "compnay"`), for create, update, add-event and edit-event, so a typo is not a silent no-op. The
   frontend sends only known keys. (`encoding/json` matches key names case-insensitively, so `Company`
   is still accepted as `company`.) Anything after the JSON value is a 400 too. The API trims `company`
   and `role_title` before checking and storing them; `notes` is stored as typed.

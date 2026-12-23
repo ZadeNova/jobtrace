@@ -46,3 +46,48 @@ func TestStatusOrderOverHTTP(t *testing.T) {
 		t.Errorf("body = %s, want an empty next_statuses list", body)
 	}
 }
+
+func TestUpdateApplicationEventHandler(t *testing.T) {
+	app, err := jobtracedb.CreateJobApplication(t.Context(), testDB, "Edit Handler Co", "Role", nil, nil)
+	if err != nil {
+		t.Fatalf("CreateJobApplication returned error: %v", err)
+	}
+	t.Cleanup(func() { testDB.Exec(`DELETE FROM job_applications WHERE id = $1`, app.ID) })
+	if rec := postEventOn(t, app.ID, `{"status":"interviewing"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("adding an interview: %d %s", rec.Code, rec.Body)
+	}
+	detail, err := jobtracedb.GetJobApplication(t.Context(), testDB, app.ID)
+	if err != nil {
+		t.Fatalf("GetJobApplication returned error: %v", err)
+	}
+	applied, interview := detail.Events[0].ID, detail.Events[1].ID
+
+	patch := func(eventID int64, body string) *httptest.ResponseRecorder {
+		req := jsonRequest("PATCH", "/job-applications/"+idPath(app.ID)+"/events/"+idPath(eventID), body)
+		req.SetPathValue("id", idPath(app.ID))
+		req.SetPathValue("event_id", idPath(eventID))
+		rec := httptest.NewRecorder()
+		UpdateApplicationEventHandler(testDB)(rec, req)
+		return rec
+	}
+
+	for _, tt := range []struct {
+		name    string
+		eventID int64
+		body    string
+		code    int
+		want    string
+	}{
+		{"notes", interview, `{"notes":"two engineers"}`, http.StatusOK, `"notes":"two engineers"`},
+		{"status is not editable", interview, `{"status":"offer"}`, http.StatusBadRequest, "status"},
+		{"not a date", interview, `{"occurred_at":"soon"}`, http.StatusBadRequest, "occurred_at must be a date"},
+		{"before applying", interview, `{"occurred_at":"2000-01-02"}`, http.StatusConflict, "cannot be before the previous update"},
+		{"the applied event", applied, `{"notes":"x"}`, http.StatusConflict, "editing the application"},
+		{"no such event", 1 << 40, `{"notes":"x"}`, http.StatusNotFound, "application event not found"},
+	} {
+		rec := patch(tt.eventID, tt.body)
+		if rec.Code != tt.code || !strings.Contains(rec.Body.String(), tt.want) {
+			t.Errorf("%s: %d %s, want %d containing %q", tt.name, rec.Code, rec.Body, tt.code, tt.want)
+		}
+	}
+}

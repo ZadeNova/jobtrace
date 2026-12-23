@@ -324,7 +324,11 @@
                         <div class="timeline-head">
                           <span class="timeline-title" x-text="$fmt.eventTitle(event)"></span>
                           <span class="mono meta" x-text="$fmt.formatDate(event.occurred_at)"></span>
-                          <template x-if="event.id === deletableEventId && confirming !== event.id">
+                          <template x-if="canEdit(event) && editing === null && confirming !== event.id">
+                            <button class="btn btn-secondary btn-small" type="button" :id="'edit-event-' + event.id" @click="startEdit(event)"
+                                    :aria-label="'Edit ' + $fmt.eventTitle(event)">Edit</button>
+                          </template>
+                          <template x-if="event.id === deletableEventId && confirming !== event.id && editing === null">
                             <button class="btn btn-secondary btn-small" type="button" id="delete-event" @click="askDelete(event.id)"
                                     :aria-label="'Undo ' + $fmt.eventTitle(event)">Undo</button>
                           </template>
@@ -336,7 +340,26 @@
                             </span>
                           </template>
                         </div>
-                        <p class="prose" x-show="event.notes" x-text="event.notes"></p>
+                        <p class="prose" x-show="event.notes && editing !== event.id" x-text="event.notes"></p>
+                        <template x-if="editing === event.id">
+                          <form class="form timeline-edit" autocomplete="off" @submit.prevent="saveEdit(event.id)" @keydown.escape="cancelEdit()">
+                            <div class="banner-error" role="alert" x-show="editError">
+                              <div><strong>Couldn’t save the changes.</strong> <span class="meta" x-text="editError"></span></div>
+                            </div>
+                            <div class="field short">
+                              <label :for="'edit-date-' + event.id">Date</label>
+                              <input type="date" :id="'edit-date-' + event.id" x-model="editForm.occurred_at" :min="editLimits(event.id).min" :max="editLimits(event.id).max" required>
+                            </div>
+                            <div class="field">
+                              <label :for="'edit-notes-' + event.id">Notes <span class="meta">(optional)</span></label>
+                              <textarea :id="'edit-notes-' + event.id" x-model="editForm.notes"></textarea>
+                            </div>
+                            <div class="form-actions">
+                              <button class="btn" type="submit" :disabled="working" x-text="working ? 'Saving…' : 'Save'"></button>
+                              <button class="btn btn-secondary" type="button" :disabled="working" @click="cancelEdit()">Cancel</button>
+                            </div>
+                          </form>
+                        </template>
                       </li>
                     </template>
                   </ol>

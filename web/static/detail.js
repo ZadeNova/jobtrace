@@ -4,11 +4,15 @@ import { onReturn, setPageTitle } from './page.js';
 
 // One application with its event timeline. status is one of: loading, ready, notfound, error.
 // confirming is null, 'application', or the id of the event whose delete is being confirmed.
+// editing is null or the id of the event whose notes and date are being edited.
 export default (id) => ({
   status: 'loading',
   error: null,
   app: null,
   confirming: null,
+  editing: null,
+  editForm: { occurred_at: '', notes: '' },
+  editError: null,
   working: false, // a write (add/delete) is in flight
   actionError: null,
   form: { status: '', occurred_at: isoDate(), notes: '' }, // '' until a button is chosen
@@ -65,6 +69,61 @@ export default (id) => ({
     if (status === 'interviewing' && current === 'interviewing') return 'Got another interview';
     const said = { assessment: 'Got an assessment', interviewing: 'Got an interview', offer: 'Got an offer', withdrawn: 'I withdrew' };
     return said[status] ?? statusLabel(status);
+  },
+
+  // The "applied" event belongs to the application, and is changed with its Edit button.
+  canEdit(event) {
+    return event.status !== 'applied';
+  },
+
+  // The dates an update can move between: those of its neighbours, and today after the latest.
+  editLimits(eventId) {
+    const i = this.events.findIndex((event) => event.id === eventId);
+    const day = (event) => event?.occurred_at.slice(0, 10);
+    return { min: day(this.events[i - 1]) ?? '', max: day(this.events[i + 1]) ?? this.today };
+  },
+
+  startEdit(event) {
+    this.confirming = null;
+    this.editError = null;
+    this.editForm = { occurred_at: event.occurred_at.slice(0, 10), notes: event.notes ?? '' };
+    this.editing = event.id;
+    this.focusLater(`#edit-date-${event.id}`);
+  },
+
+  cancelEdit() {
+    if (this.working) return; // Escape during a save would hide a refusal and lose the text
+    const eventId = this.editing;
+    this.editing = null;
+    this.focusLater(`#edit-event-${eventId}`);
+  },
+
+  async saveEdit(eventId) {
+    if (this.working) return;
+    this.working = true;
+    this.editError = null;
+    this.actionError = null;
+    try {
+      await api.updateEvent(id, eventId, {
+        occurred_at: this.editForm.occurred_at,
+        notes: this.editForm.notes.trim(),
+      });
+      this.editing = null;
+      await this.load({ quiet: true });
+      this.focusLater(`#edit-event-${eventId}`);
+    } catch (err) {
+      if (err.status === 404) {
+        // Removed somewhere else, so there is nothing to save to: show what is there now.
+        this.editing = null;
+        this.actionError = describeError(err).message;
+        await this.load({ quiet: true });
+        this.focusLater('#detail-timeline');
+      } else {
+        this.editError = describeError(err).message; // the form stays, with what was typed
+      }
+    } finally {
+      this.working = false;
+    }
   },
 
   // The server only accepts deleting the newest event, and never the only one.
