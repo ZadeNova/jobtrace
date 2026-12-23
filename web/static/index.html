@@ -326,12 +326,12 @@
                           <span class="mono meta" x-text="$fmt.formatDate(event.occurred_at)"></span>
                           <template x-if="event.id === deletableEventId && confirming !== event.id">
                             <button class="btn btn-secondary btn-small" type="button" id="delete-event" @click="askDelete(event.id)"
-                                    :aria-label="'Delete ' + $fmt.eventTitle(event)">Delete</button>
+                                    :aria-label="'Undo ' + $fmt.eventTitle(event)">Undo</button>
                           </template>
                           <template x-if="event.id === deletableEventId && confirming === event.id">
                             <span class="confirm" role="alert">
-                              <span>Delete this update?</span>
-                              <button class="btn btn-danger btn-small" type="button" :disabled="working" @click="deleteEvent(event.id)" x-text="working ? 'Deleting…' : 'Delete'"></button>
+                              <span>Undo this update?</span>
+                              <button class="btn btn-danger btn-small" type="button" :disabled="working" @click="deleteEvent(event.id)" x-text="working ? 'Undoing…' : 'Undo'"></button>
                               <button class="btn btn-secondary btn-small" type="button" id="cancel-delete-event" :disabled="working" @click="cancelDelete()">Cancel</button>
                             </span>
                           </template>
@@ -344,18 +344,22 @@
 
                 <section class="section" aria-labelledby="detail-add">
                   <h2 id="detail-add">Add a status update</h2>
-                  <p class="meta" x-show="nextStatuses.length === 0">This application is closed. To change that, delete the latest update.</p>
+                  <p class="meta" x-show="nextStatuses.length === 0">This application is closed. To change that, undo the latest update.</p>
                   <form class="form" autocomplete="off" x-show="nextStatuses.length > 0" @submit.prevent="addEvent()">
                     <div class="banner-error" role="alert" x-show="formError">
                       <div><strong>Couldn’t add the update.</strong> <span class="meta" x-text="formError"></span></div>
                     </div>
-                    <div class="field short">
-                      <label for="event-status">Status</label>
-                      <select id="event-status" x-model="form.status" required>
-                        <option value="" disabled>Choose a status</option>
-                        <template x-for="s in nextStatuses" :key="s"><option :value="s" x-text="$fmt.statusLabel(s)"></option></template>
-                      </select>
-                    </div>
+                    <fieldset class="choices">
+                      <legend>What happened?</legend>
+                      <div class="choice-row">
+                        <template x-for="s in nextStatuses" :key="s">
+                          <label class="choice">
+                            <input type="radio" name="event-status" :value="s" x-model="form.status" required>
+                            <span x-text="choiceLabel(s)"></span>
+                          </label>
+                        </template>
+                      </div>
+                    </fieldset>
                     <div class="field short">
                       <label for="event-date">Date</label>
                       <input type="date" id="event-date" x-model="form.occurred_at" :min="latestEventDate" :max="today" required @input="dateChosen = true">
@@ -413,6 +417,8 @@
               <section class="section" aria-labelledby="stats-flow">
                 <h2 id="stats-flow">Application flow</h2>
                 <div class="table-scroll" x-show="chartStatus !== 'failed'"><div class="sankey" x-ref="sankey"></div></div>
+                <p x-show="chartStatus === 'drawn'"><button class="btn btn-secondary btn-small" type="button" @click="saveImage()">Save as image</button></p>
+                <p class="meta" role="alert" x-show="imageFailed">Couldn’t save the image. A screenshot works too.</p>
                 <p class="meta" x-show="chartStatus === 'pending'">Loading the chart…</p>
                 <p class="meta" x-show="chartStatus === 'failed'">
                   Couldn’t draw the chart, so the flow is shown as a table only.

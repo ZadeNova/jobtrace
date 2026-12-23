@@ -1,5 +1,5 @@
 import { api, describeError, isAbort, latestRequest } from './api.js';
-import { isoDate } from './format.js';
+import { isoDate, statusLabel } from './format.js';
 import { onReturn, setPageTitle } from './page.js';
 
 // One application with its event timeline. status is one of: loading, ready, notfound, error.
@@ -11,7 +11,7 @@ export default (id) => ({
   confirming: null,
   working: false, // a write (add/delete) is in flight
   actionError: null,
-  form: { status: '', occurred_at: isoDate(), notes: '' }, // '' is "Choose a status"
+  form: { status: '', occurred_at: isoDate(), notes: '' }, // '' until a button is chosen
   today: isoDate(), // the newest date the API accepts, so the date input's max
   dateChosen: false, // the user picked the date, so a new day must not change it
   stopWatching: null,
@@ -54,6 +54,17 @@ export default (id) => ({
   // What may follow the current status. The server decides; empty means the application has ended.
   get nextStatuses() {
     return this.app?.next_statuses ?? [];
+  },
+
+  // A button says what happened. After an offer the words are the chart's.
+  choiceLabel(status) {
+    const current = this.app?.current_status;
+    if (current === 'offer') {
+      return { rejected: 'Offer pulled', withdrawn: 'Declined' }[status] ?? statusLabel(status);
+    }
+    if (status === 'interviewing' && current === 'interviewing') return 'Got another interview';
+    const said = { assessment: 'Got an assessment', interviewing: 'Got an interview', offer: 'Got an offer', withdrawn: 'I withdrew' };
+    return said[status] ?? statusLabel(status);
   },
 
   // The server only accepts deleting the newest event, and never the only one.
@@ -126,7 +137,7 @@ export default (id) => ({
         ...(this.form.occurred_at && { occurred_at: this.form.occurred_at }),
         ...(notes && { notes }),
       });
-      // Back to "Choose a status", so a second click cannot add the same update again.
+      // Nothing chosen again, so a second click cannot add the same update.
       this.form.status = '';
       this.form.notes = '';
       this.dateChosen = false;

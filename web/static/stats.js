@@ -1,5 +1,5 @@
 import { api, describeError, isAbort, latestRequest } from './api.js';
-import { stageLabel, stageStatus, pluralize } from './format.js';
+import { isoDate, stageLabel, stageStatus, pluralize } from './format.js';
 
 // Plotly is 4.5 MB, so it is fetched from the CDN only when the Stats page first needs it.
 // Version and hash are pinned (see frontend.md).
@@ -162,6 +162,7 @@ export function buildSankey(flow, plotHeight, colorOf) {
 export default () => ({
   status: 'loading',
   chartStatus: 'pending',
+  imageFailed: false,
   error: null,
   summary: null,
   breakdown: [],
@@ -272,6 +273,34 @@ export default () => ({
     }
     this.chartEl = el;
     this.chartStatus = 'drawn';
+  },
+
+  // The chart as it is on screen, as a PNG twice the size so it stays sharp when shared, with
+  // the page's background and a margin around it.
+  async saveImage() {
+    const el = this.chartEl;
+    if (!el) return;
+    this.imageFailed = false;
+    const edge = 24;
+    try {
+      const layout = {
+        ...el.layout,
+        margin: { l: edge, r: edge, t: edge, b: edge },
+        paper_bgcolor: cssVar('--bg'),
+      };
+      const extra = 2 * (edge - MARGIN);
+      const url = await window.Plotly.toImage(
+        { data: el.data, layout },
+        { format: 'png', width: el.clientWidth + extra, height: el.clientHeight + extra, scale: 2 },
+      );
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `job-search-${isoDate()}.png`;
+      link.click();
+    } catch (err) {
+      console.error('Sankey could not be saved', err);
+      this.imageFailed = true;
+    }
   },
 
   // Retry button: show the chart area again first, so Plotly never draws into a hidden element.

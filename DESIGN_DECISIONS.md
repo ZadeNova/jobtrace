@@ -959,3 +959,11 @@ which `buildSankey` steers with `node.pad`; re-check the chart if Plotly is upgr
 **Checked** in headless Chrome against demo data (31 applications) and made-up cases of 2, 24 and
 325 applications, in both themes and on a 390px screen. One crossing is left, for an offer straight
 after an assessment while others went on to interviews. There are no JavaScript tests; `flowPath` and the status table are tested in Go.
+
+### Updating an application
+
+The status dropdown became one button per allowed status, worded as what happened, so the choices are
+visible and nobody has to translate an event into a status name. A click only selects, and "Add
+update" saves. They are native radio buttons drawn as buttons, so the keyboard and the `required`
+check need no code. Removing the latest update is called "Undo", which is what it is used for. The
+chart can be saved as a PNG with Plotly's own export, so no new dependency.

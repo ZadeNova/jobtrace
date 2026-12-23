@@ -116,14 +116,16 @@ Answers "what is happening with my job search right now?" using existing endpoin
   server), date and event notes. No placeholder or "pending" future steps: statuses are not
   a linear pipeline.
 - Delete control only on the latest event when there is more than one, confirmed inline (the
-  button is replaced by "Delete this update? Delete / Cancel"); show the server's `409`
+  button reads "Undo" and is replaced by "Undo this update? Undo / Cancel"); show the server's `409`
   message if it still refuses. The client never calculates or previews round numbers;
   the round appears after the event is created.
-- Add-status-update: an inline form on this page (status select, a Date input, optional notes). The
-  select offers only the server's `next_statuses`, starts on "Choose a status" (required) and goes
-  back to it after every add or delete, so a second click cannot add the same update twice. Once the
-  application has ended, the form is replaced by a line saying it is closed and that deleting the
-  latest update reopens it. The
+- Add-status-update: an inline form on this page ("What happened?" buttons, a Date input, optional
+  notes). There is one button for each of the server's `next_statuses`, worded as an event ("Got an
+  interview", "Got another interview", "I withdrew"; after an offer "Accepted", "Declined", "Offer
+  pulled"). Choosing one saves nothing until "Add update"; one is required, and none is chosen after
+  an add or an undo, so a second click cannot add the same update twice. Once the application has
+  ended, the form is replaced by a line saying it is closed and that undoing the latest update
+  reopens it. The
   date defaults to today (Singapore), has `max` today and `min` the newest update's date, and goes back
   to today after a successful add. Inline error on failure, such as a date before the previous update
   (`409`), whose message comes from the server.
@@ -138,7 +140,9 @@ Answers "what is happening with my job search right now?" using existing endpoin
   column with its own node: "No reply yet" (straight from Applied) or "Still waiting", Rejected,
   Ghosted, Withdrawn. An offer ends as Accepted, Deciding, Declined or Offer pulled. Every node
   shows its count, first and in bold. Hover shows the path and count. It shows counts only, no
-  company names.
+  company names. "Save as image" under it downloads the chart as a PNG at twice the size, on the
+  page's background in the current theme. The picture uses the computer's own font: it cannot load
+  the page's.
 - Rates: interview rate, offer rate of total, offer rate of interviews.
 - Status breakdown chart from `/api/stats/status-breakdown`.
 - Empty analytics: a plain explanation instead of empty charts.
@@ -160,7 +164,7 @@ Answers "what is happening with my job search right now?" using existing endpoin
 - **Deletes are confirmed inline**, not with `confirm()`, so the confirmation is accessible,
   consistent and works in any environment. Because the confirmation swaps one set of buttons for
   another, `detail.js` moves keyboard focus itself: to Cancel when the question appears, back to
-  the Delete button on Cancel or if the server refuses, and to the Timeline heading after an event
+  the Delete or Undo button on Cancel or if the server refuses, and to the Timeline heading after an event
   is deleted (deleting the whole application navigates, and the router focuses the new page's `h1`).
 - **Supported browsers: the last two years of iOS Safari and Chrome**, in practice Chrome 116+ and
   Safari / iOS 17.4+. The floor comes from `AbortSignal.any()` in `api.js` (Chrome 116, Safari 17.4;

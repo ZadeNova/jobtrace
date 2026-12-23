@@ -170,9 +170,11 @@ Layout:
 
 **Status bars** (`.bars`, Stats) — one row per status, in the order the API returns: status indicator (8.5rem column), a 6px `--radius-sm` track in `--border` with a fill in the status colour scaled to the largest count, and the count right-aligned, bold and tabular. Built in plain HTML/CSS, not Plotly.
 
-**Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line (the dot has a 3px `--bg` border to open a gap in the line; no shadow), the event title ("Interview 2"), date (mono), and notes (prose). The delete button appears only on the latest event when there is more than one, and is a small secondary button. The add-update form sits below the timeline.
+**Timeline** (detail page) — vertical list of events, newest last; each item has a dot in the status colour on a 1px `--border` line (the dot has a 3px `--bg` border to open a gap in the line; no shadow), the event title ("Interview 2"), date (mono), and notes (prose). The "Undo" button (which deletes the event) appears only on the latest one when there is more than one, and is a small secondary button. The add-update form sits below the timeline.
 
-**Detail** — the header holds the company (`h1`), the role beneath it, and small secondary Edit and Delete buttons on the right; below it a `.facts` row (Status, Applied, Last update: `--text-xs` muted label over the value, mono for dates). Then Timeline, the add-update form (`.form`: fields stacked, 40rem wide, status select 14rem), and the application notes. Deleting the application uses the same inline **Confirm** as an event.
+**Detail** — the header holds the company (`h1`), the role beneath it, and small secondary Edit and Delete buttons on the right; below it a `.facts` row (Status, Applied, Last update: `--text-xs` muted label over the value, mono for dates). Then Timeline, the add-update form (`.form`: fields stacked, 40rem wide, starting with the **Choice buttons**), and the application notes. Deleting the application uses the same inline **Confirm** as an event.
+
+**Choice buttons** (`.choices`) — radio buttons drawn as buttons under a small muted legend, wrapping: outlined in `--border-control`, filled `--accent` with `--on-accent` text when chosen, with the usual focus ring. The radio itself is invisible but covers its button, so keyboard, clicks and the `required` message are native.
 
 **Forms** (`.form`) — labels above fields, an optional-notes hint in muted text, invalid fields get a `--danger` border and an inline message; a refusal from the server appears as an error banner above the fields and the button becomes usable again.
 
@@ -188,7 +190,7 @@ Layout:
 - **Empty:** a plain paragraph in place of the table or chart, with a link to the next action ("No applications yet — add one").
 - **In flight:** a submitting button is disabled and its label changes ("Saving…").
 
-**Confirm** — inline, not a native dialog: the Delete button is replaced in place by "Delete this update?" (or "Delete this application and its history?") with a danger Delete and a secondary Cancel, announced with `role="alert"`. Focus moves to Cancel when the question appears and returns to the Delete button on Cancel (or to the Timeline `h2`, which has `tabindex="-1"`, after an event is deleted); headings focused this way show the ring only for keyboard users, like the `h1`.
+**Confirm** — inline, not a native dialog: the Delete or Undo button is replaced in place by "Undo this update?" (or "Delete this application and its history?") with a danger Undo or Delete and a secondary Cancel, announced with `role="alert"`. Focus moves to Cancel when the question appears and returns to the button on Cancel (or to the Timeline `h2`, which has `tabindex="-1"`, after an event is deleted); headings focused this way show the ring only for keyboard users, like the `h1`.
 
 **Charts (Plotly)**
 - Plotly cannot read CSS variables. Read the resolved token values with `getComputedStyle(document.documentElement)` when rendering and re-render when the theme changes.
