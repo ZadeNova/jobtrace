@@ -48,8 +48,10 @@ export function relativeDays(value, now = new Date()) {
 
 export const STATUS_LABELS = {
   applied: 'Applied',
+  assessment: 'Assessment',
   interviewing: 'Interviewing',
   offer: 'Offer',
+  accepted: 'Accepted',
   rejected: 'Rejected',
   withdrawn: 'Withdrawn',
   ghosted: 'Ghosted',

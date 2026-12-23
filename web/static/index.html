@@ -344,14 +344,16 @@
 
                 <section class="section" aria-labelledby="detail-add">
                   <h2 id="detail-add">Add a status update</h2>
-                  <form class="form" autocomplete="off" @submit.prevent="addEvent()">
+                  <p class="meta" x-show="nextStatuses.length === 0">This application is closed. To change that, delete the latest update.</p>
+                  <form class="form" autocomplete="off" x-show="nextStatuses.length > 0" @submit.prevent="addEvent()">
                     <div class="banner-error" role="alert" x-show="formError">
                       <div><strong>Couldn’t add the update.</strong> <span class="meta" x-text="formError"></span></div>
                     </div>
                     <div class="field short">
                       <label for="event-status">Status</label>
-                      <select id="event-status" x-model="form.status">
-                        <template x-for="s in $fmt.STATUSES" :key="s"><option :value="s" x-text="$fmt.statusLabel(s)"></option></template>
+                      <select id="event-status" x-model="form.status" required>
+                        <option value="" disabled>Choose a status</option>
+                        <template x-for="s in nextStatuses" :key="s"><option :value="s" x-text="$fmt.statusLabel(s)"></option></template>
                       </select>
                     </div>
                     <div class="field short">

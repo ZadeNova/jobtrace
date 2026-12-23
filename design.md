@@ -66,9 +66,11 @@ Stock `overlay`, `muted` and `highlight-high` are left out: nothing references t
 | `--danger` | `love` | Errors, destructive button |
 | `--on-accent` | `on-accent` | Text on any solid `--accent` / `--danger` fill |
 | `--tag-bg` | `highlight-low` | Active nav link |
-| `--status-applied` | `iris` | Status dot and chart colour (also the "No update yet" stage) |
+| `--status-applied` | `iris` | Status dot and chart colour (also the "No reply yet", "Still waiting" and "Deciding" stages) |
+| `--status-assessment` | `rose` | " (shares the ghosted colour; see 2.5) |
 | `--status-interviewing` | `pine` | " (all interview rounds) |
 | `--status-offer` | `gold` | " |
+| `--status-accepted` | `gold` | " (shares the offer colour; the label tells them apart) |
 | `--status-rejected` | `love` | " |
 | `--status-withdrawn` | `foam` | " |
 | `--status-ghosted` | `rose` | " |
@@ -95,7 +97,9 @@ Re-run this check if any palette value changes. Decorative `--border` (about 1.3
 
 ### 2.5 Status colour validation
 
-The six status colours were checked with the data-viz palette validator (`validate_palette.js`, OKLab ΔE ×100) and assigned to statuses so that neighbouring statuses in the fixed order (applied, interviewing, offer, rejected, withdrawn, ghosted) are always easy to tell apart: the worst adjacent pair is ΔE 15.8 in both themes (floor is 15). The first mapping tried (applied as the neutral grey-violet) failed this check, because that grey sits too close to pine.
+Six status colours were checked (Accepted, added later, reuses Offer's) with the data-viz palette validator (`validate_palette.js`, OKLab ΔE ×100) and assigned to statuses so that neighbouring statuses in the fixed order (applied, interviewing, offer, rejected, withdrawn, ghosted) are always easy to tell apart: the worst adjacent pair is ΔE 15.8 in both themes (floor is 15). The first mapping tried (applied as the neutral grey-violet) failed this check, because that grey sits too close to pine.
+
+Assessment, added later, has no seventh accent to take. It reuses `rose`, the one furthest from the pine of Interviewing beside it in the chart (ΔE 27 light, 21 dark; sharing pine merged the two ribbons into one block, and `foam` is only ΔE 14 from pine). Ghosted keeps `rose` too: the two never meet in the chart. Its other neighbour, Applied, is under the floor (ΔE 13.9 light, 11.9 dark), accepted because every node is labelled. These figures are plain OKLab differences; the colour-blindness checks of the validator were not re-run.
 
 Known limits, accepted because labels are mandatory: the validator's chroma floor fails for pine, foam and iris (Rose Pine's hues are deliberately soft), and gold and rose are under 3:1 against the light surface. Re-run the validator and re-derive the assignment if any status colour changes.
 

@@ -11,7 +11,7 @@ export default (id) => ({
   confirming: null,
   working: false, // a write (add/delete) is in flight
   actionError: null,
-  form: { status: 'interviewing', occurred_at: isoDate(), notes: '' },
+  form: { status: '', occurred_at: isoDate(), notes: '' }, // '' is "Choose a status"
   today: isoDate(), // the newest date the API accepts, so the date input's max
   dateChosen: false, // the user picked the date, so a new day must not change it
   stopWatching: null,
@@ -51,6 +51,11 @@ export default (id) => ({
     return latest ? latest.occurred_at.slice(0, 10) : '';
   },
 
+  // What may follow the current status. The server decides; empty means the application has ended.
+  get nextStatuses() {
+    return this.app?.next_statuses ?? [];
+  },
+
   // The server only accepts deleting the newest event, and never the only one.
   get deletableEventId() {
     return this.events.length > 1 ? this.events[this.events.length - 1].id : null;
@@ -65,6 +70,7 @@ export default (id) => ({
     const signal = this.request.next();
     try {
       this.app = await api.getApplication(id, signal);
+      if (!this.nextStatuses.includes(this.form.status)) this.form.status = '';
       this.status = 'ready';
       setPageTitle(`${this.app.company} · ${this.app.role_title}`);
     } catch (err) {
@@ -110,7 +116,7 @@ export default (id) => ({
   },
 
   async addEvent() {
-    if (this.working) return;
+    if (this.working || !this.form.status) return;
     this.working = true;
     this.formError = null;
     try {
@@ -120,6 +126,8 @@ export default (id) => ({
         ...(this.form.occurred_at && { occurred_at: this.form.occurred_at }),
         ...(notes && { notes }),
       });
+      // Back to "Choose a status", so a second click cannot add the same update again.
+      this.form.status = '';
       this.form.notes = '';
       this.dateChosen = false;
       this.refreshToday();
@@ -144,6 +152,8 @@ export default (id) => ({
     }
     this.confirming = null;
     this.working = false;
+    this.form.status = '';
+    this.formError = null;
     // Refresh either way: after a refusal the timeline may not be what was on screen.
     await this.load({ quiet: true });
     // The deleted event's button is gone; after a refusal the Delete button is still there.

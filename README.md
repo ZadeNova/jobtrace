@@ -6,8 +6,8 @@ I wanted to see how a Go backend is put together, and how observability works: w
 metrics, logs and traces are, and what tools people use for them. A job tracker gave me
 something small enough to finish and real enough to use.
 
-You can add applications, log status changes over time (interview rounds, offer, rejected,
-withdrawn, ghosted), filter the list, and open a stats page with a Sankey diagram of how
+You can add applications, log status changes over time (assessment, interview rounds, offer,
+accepted, rejected, withdrawn, ghosted), filter the list, and open a stats page with a Sankey diagram of how
 applications moved between stages.
 
 It has some downsides. It's a single-user app with no accounts, since doing multi-user

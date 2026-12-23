@@ -62,6 +62,9 @@ so the tool has something visual/usable beyond curl.
     (`{from, to, count}` edges; one node per interview round, `interviewing_round_N`; plus a
     synthetic `applied` → `no_update_yet` edge for applications with no update after
     applied, so the Applied node adds up to the total)
+  - `GET /api/job-applications/{id}` also returns `next_statuses`, what may be added now (`[]` once
+    the application has ended). The statuses and their order are in `internal/db/status_order.go`; a
+    status that cannot follow the latest one is a `409`.
 - Charts consume the stats endpoints' output directly, so chart-side logic should
   stay thin.
 
@@ -117,6 +120,10 @@ Answers "what is happening with my job search right now?" using existing endpoin
   message if it still refuses. The client never calculates or previews round numbers;
   the round appears after the event is created.
 - Add-status-update: an inline form on this page (status select, a Date input, optional notes). The
+  select offers only the server's `next_statuses`, starts on "Choose a status" (required) and goes
+  back to it after every add or delete, so a second click cannot add the same update twice. Once the
+  application has ended, the form is replaced by a line saying it is closed and that deleting the
+  latest update reopens it. The
   date defaults to today (Singapore), has `max` today and `min` the newest update's date, and goes back
   to today after a successful add. Inline error on failure, such as a date before the previous update
   (`409`), whose message comes from the server.
@@ -229,12 +236,6 @@ Answers "what is happening with my job search right now?" using existing endpoin
   CSS tokens at draw time) and is purged when the page is left.
 
 ## Open items
-
-- **Cycles are fine.** The backend allows events in any status order (e.g. `rejected` then
-  `interviewing`), which produces cyclic flow edges. Checked with Plotly 2.35.0 on 2026-12-19: edges
-  `applied <-> offer` and `rejected <-> interviewing_round_1` drew 4 nodes and 6 links, the loops as
-  looping ribbons. No order rules are planned (API10, `DESIGN_DECISIONS.md`). If DEP4 moves Plotly to
-  a new major version, re-test this.
 
 - Every `internal/db` function now takes a `context.Context` first (done for M3 checkpoint 3),
   so new ones should too. The handlers pass `r.Context()`.

@@ -34,6 +34,8 @@ type JobApplicationSummary struct {
 type JobApplicationDetail struct {
 	JobApplicationSummary
 	Events []ApplicationEvent `json:"events"`
+	// NextStatuses is what may be added after the current status; empty once it has ended.
+	NextStatuses []string `json:"next_statuses"`
 }
 
 type JobApplicationFilter struct {
@@ -239,6 +241,11 @@ func GetJobApplication(ctx context.Context, db *sql.DB, id int64) (JobApplicatio
 	}
 
 	detail.Events = events
+	current := ""
+	if detail.CurrentStatus != nil {
+		current = *detail.CurrentStatus
+	}
+	detail.NextStatuses = NextStatuses(current)
 	return detail, nil
 }
 

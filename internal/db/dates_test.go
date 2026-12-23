@@ -155,12 +155,13 @@ func TestCreateApplicationEvent_RefusesAFutureDate(t *testing.T) {
 // allowed again. Otherwise a wrongly dated update could never be corrected.
 func TestCreateApplicationEvent_AfterDeletingTheLatestAnEarlierDateIsAllowed(t *testing.T) {
 	app := newDatedApplication(t, "Correct Me Co", jan5)
-	wrong, err := addDatedEvent(t, app.ID, "rejected", jan20)
+	wrong, err := addDatedEvent(t, app.ID, "interviewing", jan20)
 	if err != nil {
 		t.Fatalf("adding the event returned error: %v", err)
 	}
-	if _, err := addDatedEvent(t, app.ID, "ghosted", jan12); err == nil {
-		t.Fatal("an event before the latest was accepted")
+	var dateErr *DateOrderError
+	if _, err := addDatedEvent(t, app.ID, "rejected", jan12); !errors.As(err, &dateErr) {
+		t.Fatalf("adding an event before the latest: err = %v, want a date order error", err)
 	}
 	if err := DeleteApplicationEvent(t.Context(), testDB, app.ID, wrong.ID); err != nil {
 		t.Fatalf("deleting the wrongly dated event returned error: %v", err)

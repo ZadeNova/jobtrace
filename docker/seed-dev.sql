@@ -52,34 +52,44 @@ INSERT INTO seed_apps VALUES
     ('Uber',       'Backend Intern',            42, ''),
     ('Tokopedia',  'Backend Intern',            26, ''),
     ('Zendesk',    'Backend Intern',            17, ''),
-    ('Klook',      'Software Engineer Intern',  19, '');
+    ('Klook',      'Software Engineer Intern',  19, ''),
+    ('Agoda',      'Backend Intern',            36, ''),
+    ('Razer',      'Platform Intern',           33, ''),
+    ('Ninja Van',  'Backend Intern',            29, ''),
+    ('Carousell',  'Software Engineer Intern',  23, ''),
+    ('PayPal',     'SRE Intern',                32, '');
 
 -- Events after the initial "applied" one. Round numbers are computed below, like the server does.
 CREATE TEMP TABLE seed_events (company text, status text, days_ago int, notes text) ON COMMIT DROP;
 INSERT INTO seed_events VALUES
-    ('UBS',        'interviewing',  9, 'Online assessment: 2 coding questions, 90 minutes.'),
+    ('UBS',        'assessment',    9, 'Online assessment: 2 coding questions, 90 minutes.'),
     ('UBS',        'interviewing',  4, 'Technical interview with two engineers. Mostly Go and SQL.'),
     ('UBS',        'interviewing',  1, 'Final round booked for next Thursday.'),
+    ('GovTech',    'assessment',   24, ''),
     ('GovTech',    'rejected',     17, 'Email only, no feedback.'),
+    ('TikTok',     'assessment',   19, 'Take-home: a small REST service.'),
     ('TikTok',     'ghosted',       5, ''),
+    ('Grab',       'assessment',   18, ''),
     ('Grab',       'interviewing', 15, 'Recruiter call.'),
     ('Grab',       'interviewing',  8, 'Coding round plus a short system design discussion.'),
     ('Grab',       'offer',         2, 'Verbal offer. Written offer expected by Friday.'),
+    ('Shopee',     'assessment',   12, ''),
     ('Shopee',     'rejected',      6, ''),
     ('Stripe',     'interviewing', 33, 'Recruiter screen.'),
     ('Stripe',     'interviewing', 26, 'Systems round: debugging a failing deploy.'),
     ('Stripe',     'rejected',     20, 'Not moving forward after the systems round.'),
     ('Cloudflare', 'ghosted',       8, ''),
-    ('Sea',        'interviewing',  7, 'HackerRank OA, 2 questions.'),
+    ('Sea',        'assessment',    7, 'HackerRank OA, 2 questions.'),
     ('Atlassian',  'interviewing', 38, 'Recruiter call.'),
     ('Atlassian',  'interviewing', 30, 'Pair programming session.'),
     ('Atlassian',  'interviewing', 22, 'Behavioural round with the hiring manager.'),
     ('Atlassian',  'offer',        14, 'Accepted verbally, waiting on contract.'),
     ('Bloomberg',  'rejected',     19, ''),
     ('Palantir',   'rejected',     40, ''),
-    ('Canva',      'interviewing', 13, 'OA passed.'),
+    ('Canva',      'assessment',   13, 'OA passed.'),
     ('Canva',      'interviewing',  5, 'Technical interview, two rounds back to back.'),
     ('Coinbase',   'withdrawn',    20, 'Withdrew: role moved to another country.'),
+    ('Datadog',    'assessment',    3, 'Online assessment sent.'),
     ('Wise',       'ghosted',       3, ''),
     ('ByteDance',  'rejected',     18, ''),
     ('Microsoft',  'ghosted',       6, ''),
@@ -87,7 +97,22 @@ INSERT INTO seed_events VALUES
     ('Uber',       'interviewing', 27, 'System design round. Waiting to hear back.'),
     ('Tokopedia',  'rejected',     15, ''),
     ('Zendesk',    'interviewing', 10, 'Recruiter screen, then a take-home.'),
-    ('Klook',      'ghosted',       2, '');
+    ('Klook',      'ghosted',       2, ''),
+    -- The less common paths: an offer accepted, declined and straight from applying, and an end
+    -- after interviews.
+    ('Agoda',      'interviewing', 30, ''),
+    ('Agoda',      'offer',        20, ''),
+    ('Agoda',      'accepted',     18, 'Signed.'),
+    ('Razer',      'offer',        21, 'Direct offer after a career fair.'),
+    ('Razer',      'withdrawn',    16, 'Declined.'),
+    ('Ninja Van',  'interviewing', 24, ''),
+    ('Ninja Van',  'ghosted',       9, ''),
+    ('Carousell',  'interviewing', 17, ''),
+    ('Carousell',  'withdrawn',    11, ''),
+    ('PayPal',     'interviewing', 25, ''),
+    ('PayPal',     'interviewing', 19, ''),
+    ('PayPal',     'offer',        12, ''),
+    ('PayPal',     'rejected',     10, 'Headcount was cut and the offer withdrawn.');
 
 -- A day offset becomes a Singapore-time instant at a stable, varied hour of that day.
 CREATE FUNCTION pg_temp.sgt_instant(company text, status text, days_ago int) RETURNS timestamptz AS $$

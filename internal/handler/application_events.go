@@ -11,8 +11,10 @@ import (
 
 var validStatuses = map[string]bool{
 	"applied":      true,
+	"assessment":   true,
 	"interviewing": true,
 	"offer":        true,
+	"accepted":     true,
 	"rejected":     true,
 	"withdrawn":    true,
 	"ghosted":      true,
@@ -58,6 +60,12 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 
 		if err != nil {
 			if writeDateProblem(w, "occurred_at", err) {
+				return
+			}
+
+			var orderErr *jobtracedb.StatusOrderError
+			if errors.As(err, &orderErr) {
+				writeError(w, http.StatusConflict, orderErr.Error())
 				return
 			}
 

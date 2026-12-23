@@ -735,6 +735,8 @@ timer would also cover a tab that stays in front over midnight, which is rare en
 
 ### Status order is not restricted (API10)
 
+**Replaced after the first deployment**: see [Status order is enforced](#status-order-is-enforced).
+
 Any status can follow any other. A rejection can be reversed, or an offer withdrawn then revived,
 and rules would turn each of those into a 409 the user has to work around. The worry was that loops
 would break the Sankey; they do not. Plotly 2.35.0 drew a flow with `applied <-> offer` and
@@ -906,3 +908,28 @@ A second review, before anything ran on the Pi.
   only existing data on the Pi that the setup touches. The archive keeps file ownership, so it can be
   put back as it was.
 - **Do not move `~/jobtrace`:** Grafana mounts single files from it and may not start without them.
+
+## Status order and the flow chart
+
+Changed after using the deployed app: any order let nonsense in ("Applied, Applied", or an interview
+after a rejection), and the chart drew it.
+
+### Status order is enforced
+
+Applied → assessment → interviews → offer → accepted. An application ends at accepted, rejected,
+withdrawn or ghosted, and nothing returns to applied. Any stage can be skipped. An assessment comes
+only straight after applied, once: one that a company sends between interviews is recorded as an
+interview round. The table is in
+`internal/db/status_order.go`, checked inside the transaction that holds the application's row lock,
+so two tabs cannot both pass it. `GET /api/job-applications/{id}` returns `next_statuses`, so the page
+has no copy of the rules.
+
+**Ghosted is an ending like the others.** It is a guess that the company has gone quiet; if they
+reply, the guess was wrong and the event is deleted. **Trade-off:** reopening anything means deleting
+the ending, so the history does not keep "was quiet for a while" or a reversed rejection.
+
+**Two new statuses** (migration `000008`). `assessment` (an online assessment or take-home) is a
+common stage for software internships, and counting it as an interview inflated the interview rate.
+`accepted` exists because "offer" meant both "still deciding" and "took it"; declining is
+`withdrawn` after an offer. The previous release can still be started: it reads the new values as
+text. The down migration fails while either exists, so it cannot lose one.

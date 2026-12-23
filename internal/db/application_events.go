@@ -21,7 +21,8 @@ type ApplicationEvent struct {
 // recorded under (nil means today, Singapore time). It may be any date up to today, but not
 // earlier than the application's latest event, so the order events were logged in is always the
 // order of their dates: the current status, the round numbers and the flow chart all rely on it.
-// Events on the same date are ordered by id.
+// Events on the same date are ordered by id. status must be one that may follow the latest event's
+// (see NextStatuses), or a *StatusOrderError is returned.
 func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID int64, status string, notes *string, occurredOn *time.Time) (ApplicationEvent, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -51,16 +52,24 @@ func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID in
 	}
 
 	// The parent row is locked, so no other event can be added between this read and the insert.
+	var latestStatus string
 	var latest time.Time
 	err = tx.QueryRowContext(ctx,
-		`SELECT occurred_at FROM application_events
+		`SELECT status, occurred_at FROM application_events
 		 WHERE job_application_id = $1 ORDER BY occurred_at DESC, id DESC LIMIT 1`, jobApplicationID,
-	).Scan(&latest)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return ApplicationEvent{}, fmt.Errorf("finding the latest event date: %w", err)
-	}
-	if err == nil && date.Before(latest) {
-		return ApplicationEvent{}, &DateOrderError{Field: "occurred_at", Limit: latest}
+	).Scan(&latestStatus, &latest)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		// The API never leaves an application without an event, so there is nothing to follow.
+	case err != nil:
+		return ApplicationEvent{}, fmt.Errorf("finding the latest event: %w", err)
+	default:
+		if err := checkStatusOrder(latestStatus, status); err != nil {
+			return ApplicationEvent{}, err
+		}
+		if date.Before(latest) {
+			return ApplicationEvent{}, &DateOrderError{Field: "occurred_at", Limit: latest}
+		}
 	}
 
 	// round_number is computed here, not accepted from the client, so it can't

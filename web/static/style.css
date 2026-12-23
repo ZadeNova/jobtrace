@@ -47,8 +47,10 @@
   --on-accent: var(--color-on-accent);
   --tag-bg: var(--color-highlight-low);
   --status-applied: var(--color-iris);
+  --status-assessment: var(--color-rose);
   --status-interviewing: var(--color-pine);
   --status-offer: var(--color-gold);
+  --status-accepted: var(--color-gold);
   --status-rejected: var(--color-love);
   --status-withdrawn: var(--color-foam);
   --status-ghosted: var(--color-rose);
@@ -232,8 +234,10 @@ nav {
   background: var(--muted-text);
 }
 .status[data-status="applied"]::before { background: var(--status-applied); }
+.status[data-status="assessment"]::before { background: var(--status-assessment); }
 .status[data-status="interviewing"]::before { background: var(--status-interviewing); }
 .status[data-status="offer"]::before { background: var(--status-offer); }
+.status[data-status="accepted"]::before { background: var(--status-accepted); }
 .status[data-status="rejected"]::before { background: var(--status-rejected); }
 .status[data-status="withdrawn"]::before { background: var(--status-withdrawn); }
 .status[data-status="ghosted"]::before { background: var(--status-ghosted); }
@@ -376,8 +380,10 @@ textarea { min-height: 5.5rem; resize: vertical; }
   background: var(--border-control);
 }
 .timeline li[data-status="applied"]::after { background: var(--status-applied); }
+.timeline li[data-status="assessment"]::after { background: var(--status-assessment); }
 .timeline li[data-status="interviewing"]::after { background: var(--status-interviewing); }
 .timeline li[data-status="offer"]::after { background: var(--status-offer); }
+.timeline li[data-status="accepted"]::after { background: var(--status-accepted); }
 .timeline li[data-status="rejected"]::after { background: var(--status-rejected); }
 .timeline li[data-status="withdrawn"]::after { background: var(--status-withdrawn); }
 .timeline li[data-status="ghosted"]::after { background: var(--status-ghosted); }
@@ -403,8 +409,10 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .bar-track { display: block; height: 6px; border-radius: var(--radius-sm); background: var(--border); overflow: hidden; }
 .bar-fill { display: block; height: 100%; border-radius: var(--radius-sm); background: var(--border-control); }
 .bar-fill[data-status="applied"] { background: var(--status-applied); }
+.bar-fill[data-status="assessment"] { background: var(--status-assessment); }
 .bar-fill[data-status="interviewing"] { background: var(--status-interviewing); }
 .bar-fill[data-status="offer"] { background: var(--status-offer); }
+.bar-fill[data-status="accepted"] { background: var(--status-accepted); }
 .bar-fill[data-status="rejected"] { background: var(--status-rejected); }
 .bar-fill[data-status="withdrawn"] { background: var(--status-withdrawn); }
 .bar-fill[data-status="ghosted"] { background: var(--status-ghosted); }
