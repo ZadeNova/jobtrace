@@ -11,7 +11,8 @@ x-logging: &default-logging
 # machine gives the same software. The digest is what Docker pulls; the tag is for people. To
 # update one, take the new tag's digest from `docker buildx imagetools inspect <image>:<tag>`
 # and change both. mem_limit is a hard cap: a container that goes over it is killed and, because
-# of the restart policy, started again.
+# of the restart policy, started again. One that is only just too small may not be killed: it keeps
+# rereading its own program from disk and stalls while still shown as running.
 #
 # This file is what runs on the Pi. Prometheus and Grafana are in docker-compose.override.yml,
 # which Compose adds by itself, so a PC runs the whole stack. The Pi already has both: its .env
@@ -80,7 +81,7 @@ services:
     container_name: jobtrace-tempo
     logging: *default-logging
     restart: unless-stopped
-    mem_limit: 256m
+    mem_limit: 384m
     command: ["-config.file=/etc/tempo/tempo.yaml"]
     volumes:
       - "./observability/tempo.yaml:/etc/tempo/tempo.yaml:z"
@@ -95,7 +96,8 @@ services:
     container_name: jobtrace-alloy
     logging: *default-logging
     restart: unless-stopped
-    mem_limit: 128m
+    # On the Pi it stalled during startup at 128 MiB and uses about 200.
+    mem_limit: 384m
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock:ro,z"
       - "./observability/alloy-config.alloy:/etc/alloy/alloy-config.alloy:z"

@@ -371,13 +371,19 @@ earlier, and all 19 with an explicit window. Give a start and end when searching
   back, and a container whose process exited on its own was restarted. `docker kill` counts as a
   manual stop, so a container killed that way stays down; that is Docker's behaviour, not a gap.
 - **Memory limits** (`mem_limit`): app 64 MiB with `GOMEMLIMIT=48MiB`, Postgres 256, Loki 192,
-  Tempo 256, Alloy 128. They keep a leak in one container from starving the Pi's other services;
+  Tempo 384, Alloy 384. They keep a leak in one container from starving the Pi's other services;
   the restart policy brings a killed container back. Prometheus and Grafana have none because the
   Pi's existing ones are reused. The limits are first guesses, to be adjusted after a week on the Pi.
   Without `memswap_limit`, a container may also use swap up to the same amount again if the host
   has any; check `swapon --show` on the Pi. Only the app has `GOMEMLIMIT`; Loki, Tempo and Alloy are Go
   programs too and Go does not read the container's limit, so they could be killed at their cap
   instead of collecting garbage harder. Values (about 75-80% of each cap) wait for real Pi data.
+- **Alloy and Tempo were raised after the first deployment** (Alloy from 128 MiB, Tempo from 256).
+  On the Pi, Alloy never finished starting at 128: after about 40 minutes it had read 589 GB from
+  disk, held 116 MiB, used half a core and logged nothing. It was not killed, so it showed as
+  running and `deploy.sh` reported success. At 384 it started and used 199 MiB. The rehearsal ran on
+  an x86 PC and did not show this. Tempo was working but used 220 of its 256 MiB. The worst case for
+  the JobTrace containers rose from 896 MiB to 1280. A limit reserves nothing.
 - **Alloy collects only `jobtrace-*` containers** (a `keep` rule on the container name, which the
   Compose file sets explicitly). Alloy sees every container on the Docker host, so on the Pi it
   would also have shipped recall-dsa's and the monitoring stack's logs. Checked with a decoy

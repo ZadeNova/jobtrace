@@ -82,6 +82,8 @@ The Pi needs Docker with Compose, git and Tailscale.
    - `curl http://<tailscale-address>:8081/readyz` answers `ok`.
    - `ss -tln` shows 8081 on the Tailscale address only, and 5432, 3100, 3200 and 12345 on
      `127.0.0.1`.
+   - `curl http://127.0.0.1:12345/-/ready` answers `Alloy is ready.` Alloy has no health check, so
+     the deploy script reports it healthy even when it never finished starting.
    - Another device on your tailnet can open `http://<tailscale-address>:8081`, and a device that is
      only on your home network cannot.
 8. Run `sudo reboot`, and check that `/readyz` still answers and the other services came back.
