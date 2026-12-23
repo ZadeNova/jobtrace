@@ -94,6 +94,10 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 - Grafana 13.2.1, Prometheus and node exporter run from `~/homelab/monitoring/docker-compose.yml`:
   `latest` images, host networking, named volumes, no Grafana provisioning mounts, one scrape job.
   Recreate Grafana without pulling, so its version does not change.
+- `ufw` is active: it denies incoming connections except on the Tailscale interface. Ports that
+  Docker publishes bypass it.
+- `net.ipv4.ip_nonlocal_bind=1` was already set in `/etc/sysctl.d/99-nonlocal-bind.conf`, besides
+  JobTrace's own file.
 - Ports taken: 22, 3000, 8080 (recall-dsa), 9090, 9100. JobTrace uses 8081 at the Tailscale address,
   and 5432, 3100, 3200 and 12345 on 127.0.0.1.
 - Its new data sources are named `JobTrace ...` and none is the default, so existing dashboards are
@@ -113,7 +117,6 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 | Item | When |
 |---|---|
 | Loki, Tempo and Alloy have no `GOMEMLIMIT`, so they could be killed at their memory limit. Set about 75 to 80% of each limit from real Pi data | After a week on the Pi |
-| Grafana, Prometheus and node exporter on the Pi listen on every network, not only Tailscale. Check `sudo ufw status` | Phase 2 |
 | Plotly 2.35.0 is a major version behind; Alpine and the Docker images were not checked for updates | Not planned |
 | Synthetic load generator, against a separate database, never the real one. Set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1` for a load run | Optional |
 

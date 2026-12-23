@@ -102,8 +102,9 @@ These steps change the monitoring stack that already runs on the Pi, so they run
    cp prometheus.yml prometheus.yml.bak
    ```
 
-2. Back up Grafana's own data: your dashboards, users and settings. Grafana is down for the few
-   seconds this takes. The file holds password hashes, so it is made readable by you only.
+2. Back up Grafana's own data: your dashboards, users and settings. Grafana is down while this
+   runs, and the packing command prints nothing until it finishes, so wait for the prompt. The file
+   holds password hashes, so it is made readable by you only.
 
    ```
    docker compose stop grafana
@@ -166,8 +167,10 @@ These steps change the monitoring stack that already runs on the Pi, so they run
    ```
 
 9. Check: your own dashboards still work, the three `JobTrace` data sources pass "Save & test", and
-   the JobTrace dashboard shows data after you have used the app. Then `sudo reboot` and check once
-   more.
+   the JobTrace dashboard shows data after you have used the app. In Explore, `JobTrace Loki` returns
+   lines for `{container="jobtrace-app"}`, and "Open trace" on one of them shows its trace. If the
+   dashboard is not listed, open `http://<tailscale-address>:3000/d/adzvf4w`. Then `sudo reboot` and
+   check once more.
 
 To undo: copy the two `.bak` files back (if you changed `image:` in step 7, change it again), then
 run `docker compose up -d --no-deps --pull never grafana` and `docker compose restart prometheus`.
