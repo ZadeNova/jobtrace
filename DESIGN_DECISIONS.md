@@ -152,7 +152,8 @@ is far above any real payload (a few KB of notes) while still bounding memory us
 
 `GET /` is served by `handler.StaticHandler` over `web/static/` (read from disk, relative to
 the working directory like `migrations/`; the Dockerfile copies `web/` to `/web`). It sets
-`Cache-Control: no-cache` and returns a JSON 404 for unmatched `/api/` paths.
+`Cache-Control: no-cache`. Unmatched `/api/` paths never reach it: `handler.APINotFound`, which
+sits in front of the router, answers them with a JSON 404.
 
 **Why:** reading from disk keeps the edit-and-refresh loop instant, where `embed.FS` would
 need a rebuild per CSS change. There is no build step to fingerprint filenames, so `no-cache`
