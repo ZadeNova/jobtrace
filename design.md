@@ -140,8 +140,8 @@ Layout:
 - **Page:** `max-width: 1200px; margin: var(--space-8) auto; padding-inline: var(--space-4)`. Never let the body scroll horizontally.
 - **Breakpoint:** one, at `640px`. Below it multi-column form rows go single-column, the nav wraps, buttons reach a 2.5rem touch height, and the two applications tables become stacked rows (section 4, Tables); other tables stay plain tables inside `.table-scroll`.
 - **Density:** this is a daily-use tool, so it is compact and table-first. Table cells use `padding: var(--space-2) var(--space-3)`; content is left-aligned, with no centered layouts.
-- **Primitives** (flex, `flex-wrap: wrap`): `.figures` (gap `--space-6`), `.field-row` (children `flex: 1; min-width: 220px`), `.filter-bar`, `.form-actions`, `.pagination` (space-between).
-- **Tables** (desktop): wrapped in `.table-scroll` (`overflow-x: auto`); left-aligned, top-aligned, 1px bottom borders only, no zebra, no vertical rules.
+- **Primitives** (flex, `flex-wrap: wrap`): `.figures` (gap `--space-4` between rows, `--space-8` across), `.filter-bar`, `.form-actions`, `.pagination` (space-between).
+- **Tables** (desktop): wrapped in `.table-scroll` (`overflow-x: auto`); left-aligned, baseline-aligned, 1px bottom borders only, no zebra, no vertical rules.
 - **Tables** (under 640px): the applications tables (`table.stack`) turn each row into a flex stack with a 1px bottom border: company and status on the first line, the role on the second, then the dates, each date preceded by its column name from `data-label` (`--text-xs`, muted). Order is set with CSS `order`; the only link is the company, so keyboard order is unaffected. The header row is hidden visually (not `display: none`) and the elements carry explicit ARIA table roles. Other tables, such as the Stats flow table, stay plain tables that scroll sideways.
 - **Long text:** `h1`, `h2`, `.subtitle`, `.prose`, `.timeline-title`, `.banner-error` and `td` use `overflow-wrap: anywhere`, so a long name or URL wraps instead of widening the page.
 - **Touch targets:** buttons and pagination controls are at least 2.5rem tall at the mobile breakpoint.
@@ -149,8 +149,8 @@ Layout:
 ## 5. Borders and surfaces
 
 - Two surface levels: page `--bg` and raised `--surface-bg`. No shadows.
-- Raised non-interactive surfaces (panels, notices) are borderless fills. Interactive and form surfaces (inputs, selects) are bordered with `--border-control`. Dividers use `--border`.
-- `.notice` has a 3px `--accent` left border.
+- Raised non-interactive surfaces (the error banner) are borderless fills. Interactive and form surfaces (inputs, selects) are bordered with `--border-control`. Dividers use `--border`.
+- `.banner-error` has a 3px `--danger` left border.
 
 ## 6. Components
 
@@ -160,11 +160,11 @@ Layout:
 
 **Form controls** — `input`, `select`, `textarea`: 1px `--border-control`, `--radius-sm`, `--surface-bg` fill, `--text`. Every control has a visible `<label>`. Field errors appear inline beneath the field in `--danger`.
 
-**Panel** — `.section-card`: `--surface-bg` fill, `--radius-md`, `--space-4` padding. Used sparingly (e.g. around a chart); most content sits directly on `--bg`.
-
 **Figures** (`.figures`, Overview and Stats pages) — a plain inline row of values, not cards: each figure is a value (`--text-lg`, 600, tabular) over a label (`--text-sm`, `--muted-text`), no fill, no border. Wraps on narrow screens.
 
 **Status** (`.status`) — a leading 8px dot in `--status-<name>` followed by the label in `--text`, `--text-sm`/500. No background, border or rounded container. Interviewing reads "Interviewing · R2" using `current_round`. The dot is a circle; "nothing is fully rounded" refers to containers, not the dot.
+
+**Status colour** — one rule per status sets `--status-color` from `[data-status]`, and the status dot, the timeline dot and the bar fill all read it.
 
 **Status list** (`.status-list`, Overview) — the current-status counts as a readable list, not a chart: an auto-fill grid (columns at least 11.5rem, list at most 44rem wide) of rows, each with the status indicator at `--text-base` on the left, the count on the right in `--text-lg`/600 tabular figures, and a 1px `--border` line beneath.
 
@@ -185,7 +185,7 @@ Layout:
 **Pagination** — "N applications" (`.meta`) left; "Page X of Y" with Previous/Next secondary buttons right, disabled at the ends. Page size is fixed at 20.
 
 **Messages**
-- `.error` (`--danger` text) for field and action errors; a full-width error banner with a Retry button for failed loads.
+- `.field-error` (`--danger` text) under a field; a full-width `.banner-error` for a failed load (with a Retry button), a refused save or delete, or a page that could not refresh after a save.
 - **Loading:** a `.meta` line ("Loading…") in place of the content, with `aria-busy="true"` on the region. No spinners, no skeletons in v1.
 - **Empty:** a plain paragraph in place of the table or chart, with a link to the next action ("No applications yet — add one").
 - **In flight:** a submitting button is disabled and its label changes ("Saving…").

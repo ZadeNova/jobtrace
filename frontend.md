@@ -1,9 +1,7 @@
 # JobTrace Frontend — Brief for Claude Code
 
-This is a scoping document, not a build command yet. Read this fully before writing any
-frontend code. It supersedes nothing in `CLAUDE.md` for the backend — this brief only
-covers the frontend, and explicitly relaxes one of `CLAUDE.md`'s rules for this slice of
-work (see "Process notes" below).
+This is a scoping document. Read it fully before changing any frontend code. It supersedes
+nothing in `CLAUDE.md`, and covers only the frontend.
 
 Division of labour: this file covers scope, screens, flows, decisions and implementation
 rules. `design.md` covers how it looks (themes, tokens, typography, components). Read both
@@ -108,6 +106,8 @@ Answers "what is happening with my job search right now?" using existing endpoin
   backend, so there is no single combined search box.
 - Shows "N applications" from the response `total`. Pagination is Previous/Next with
   "Page X of Y", fixed page size 20.
+- A filter the server refuses (such as over 200 characters) shows its message with the filter bar
+  still there, so it can be corrected.
 - No sorting in v1: the backend has no sort parameter and sorting one page client-side
   would mislead.
 
@@ -203,7 +203,7 @@ Answers "what is happening with my job search right now?" using existing endpoin
 - **The API limits text** (a 400 whose message names the field): `company` and `role_title` 200
   characters, `notes` 10,000 (on an application or an event), counted in characters. A NUL character or
   bytes that are not valid UTF-8 are refused too, in the search parameters as well. The form fields do
-  not set `maxlength` yet, so an over-long value comes back as that 400.
+  not set `maxlength`, so an over-long value comes back as that 400.
 - **A request body with a key the API does not take is a 400** whose message names the key
   (`unknown field "compnay"`), for create, update, add-event and edit-event, so a typo is not a silent no-op. The
   frontend sends only known keys. (`encoding/json` matches key names case-insensitively, so `Company`
@@ -237,11 +237,12 @@ Answers "what is happening with my job search right now?" using existing endpoin
   clear notes. The edit form sends the trimmed text, and clearing sends `""`; the detail page hides
   the Notes section when the text is empty. Add sends no `notes` key when the field is blank.
   Company and role are trimmed before sending (the server trims them as well); empty ones are caught
-  client-side and by the server.
+  client-side and by the server. An empty "Applied on" date is caught client-side too.
 - **Deleting stays honest about races.** After any add or delete the detail page re-fetches
   rather than patching local state, so round numbers and current status are always the server's.
   If the server refuses a delete (`409`, another tab added an event), its message is shown and the
-  timeline refreshes.
+  timeline refreshes. The message goes when the next action starts. If a refresh after a write fails,
+  a separate banner says the page may be out of date.
 - **The flow chart places its own nodes** (`layoutFlow` in `stats.js`, Plotly's `arrangement:
   'fixed'`), because Plotly's automatic layout crossed ribbons. Each stage's ends sit beside it, and
   each stage starts below the ribbons that skip over its column, with a gap, so those run along the
@@ -255,11 +256,6 @@ Answers "what is happening with my job search right now?" using existing endpoin
   still works (an uncaught draw error used to leave "Loading the chart…" up forever). The Sankey is drawn with the mode bar hidden; a "Show the flow as a table"
   disclosure lists the same edges as text. The chart redraws when the theme changes (it resolves the
   CSS tokens at draw time) and is purged when the page is left.
-
-## Open items
-
-- Every `internal/db` function now takes a `context.Context` first (done for M3 checkpoint 3),
-  so new ones should too. The handlers pass `r.Context()`.
 
 ## Scope (v1)
 
@@ -318,8 +314,7 @@ Rose Pine, light (Dawn) and dark (Moon), IBM Plex type, flat two-surface layout.
 
 ## Process notes for Claude Code
 
-Unlike the backend work, I'm not trying to learn frontend deeply here — I'll give you the
-design direction and functional requirements, and want you to just implement it well,
-without the usual hints-before-solutions/Socratic back-and-forth `CLAUDE.md` asks for on
-the backend. Still flag anything genuinely consequential (e.g. if an API shape doesn't
+I'm not trying to learn frontend deeply here: I'll give the design direction and functional
+requirements, and want it implemented well. Explain frontend work when I ask. Still flag
+anything genuinely consequential (e.g. if an API shape doesn't
 support something the frontend needs) rather than working around it silently.

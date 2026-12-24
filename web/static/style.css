@@ -216,6 +216,16 @@ nav {
 .fig-label { font-size: var(--text-sm); color: var(--muted-text); }
 
 /* ---------- Status: a coloured dot, then the label ---------- */
+/* Each status has one colour, read by the dot, the timeline and the bars. */
+[data-status="applied"] { --status-color: var(--status-applied); }
+[data-status="assessment"] { --status-color: var(--status-assessment); }
+[data-status="interviewing"] { --status-color: var(--status-interviewing); }
+[data-status="offer"] { --status-color: var(--status-offer); }
+[data-status="accepted"] { --status-color: var(--status-accepted); }
+[data-status="rejected"] { --status-color: var(--status-rejected); }
+[data-status="withdrawn"] { --status-color: var(--status-withdrawn); }
+[data-status="ghosted"] { --status-color: var(--status-ghosted); }
+
 .status {
   display: inline-flex;
   align-items: center;
@@ -231,16 +241,8 @@ nav {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--muted-text);
+  background: var(--status-color, var(--muted-text));
 }
-.status[data-status="applied"]::before { background: var(--status-applied); }
-.status[data-status="assessment"]::before { background: var(--status-assessment); }
-.status[data-status="interviewing"]::before { background: var(--status-interviewing); }
-.status[data-status="offer"]::before { background: var(--status-offer); }
-.status[data-status="accepted"]::before { background: var(--status-accepted); }
-.status[data-status="rejected"]::before { background: var(--status-rejected); }
-.status[data-status="withdrawn"]::before { background: var(--status-withdrawn); }
-.status[data-status="ghosted"]::before { background: var(--status-ghosted); }
 
 .status-list {
   list-style: none;
@@ -389,16 +391,8 @@ textarea { min-height: 5.5rem; resize: vertical; }
   box-sizing: border-box;
   border: 3px solid var(--bg);
   border-radius: 50%;
-  background: var(--border-control);
+  background: var(--status-color, var(--border-control));
 }
-.timeline li[data-status="applied"]::after { background: var(--status-applied); }
-.timeline li[data-status="assessment"]::after { background: var(--status-assessment); }
-.timeline li[data-status="interviewing"]::after { background: var(--status-interviewing); }
-.timeline li[data-status="offer"]::after { background: var(--status-offer); }
-.timeline li[data-status="accepted"]::after { background: var(--status-accepted); }
-.timeline li[data-status="rejected"]::after { background: var(--status-rejected); }
-.timeline li[data-status="withdrawn"]::after { background: var(--status-withdrawn); }
-.timeline li[data-status="ghosted"]::after { background: var(--status-ghosted); }
 .timeline-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: 1.75rem; }
 .timeline-title { font-weight: 600; }
 .timeline .prose { margin-top: var(--space-1); }
@@ -420,15 +414,7 @@ td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .bars { list-style: none; margin: 0; padding: 0; max-width: 44rem; display: flex; flex-direction: column; gap: var(--space-3); }
 .bars li { display: grid; grid-template-columns: 8.5rem 1fr 3rem; align-items: center; gap: var(--space-3); }
 .bar-track { display: block; height: 6px; border-radius: var(--radius-sm); background: var(--border); overflow: hidden; }
-.bar-fill { display: block; height: 100%; border-radius: var(--radius-sm); background: var(--border-control); }
-.bar-fill[data-status="applied"] { background: var(--status-applied); }
-.bar-fill[data-status="assessment"] { background: var(--status-assessment); }
-.bar-fill[data-status="interviewing"] { background: var(--status-interviewing); }
-.bar-fill[data-status="offer"] { background: var(--status-offer); }
-.bar-fill[data-status="accepted"] { background: var(--status-accepted); }
-.bar-fill[data-status="rejected"] { background: var(--status-rejected); }
-.bar-fill[data-status="withdrawn"] { background: var(--status-withdrawn); }
-.bar-fill[data-status="ghosted"] { background: var(--status-ghosted); }
+.bar-fill { display: block; height: 100%; border-radius: var(--radius-sm); background: var(--status-color, var(--border-control)); }
 .bars .count { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 640px) {

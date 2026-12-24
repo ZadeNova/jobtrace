@@ -123,7 +123,7 @@
             <a class="btn" href="#/applications/new">Add application</a>
           </div>
 
-          <template x-if="status !== 'error' && !(isEmpty && !hasFilters)">
+          <template x-if="(status !== 'error' || hasFilters) && !(isEmpty && !hasFilters)">
             <form class="filter-bar" role="search" aria-label="Filter applications" autocomplete="off" @submit.prevent>
               <div class="field wide"><label for="f-company">Company</label><input type="text" id="f-company" x-model.debounce.300ms="filters.company"></div>
               <div class="field wide"><label for="f-role">Role</label><input type="text" id="f-role" x-model.debounce.300ms="filters.role"></div>
@@ -245,7 +245,9 @@
                 </div>
                 <div class="field short">
                   <label for="field-applied_at">Applied on</label>
-                  <input type="date" id="field-applied_at" x-model="fields.applied_at" :max="today" required @input="dateChosen = true">
+                  <input type="date" id="field-applied_at" x-model="fields.applied_at" :max="today" required @input="dateChosen = true"
+                         :aria-invalid="errors.applied_at ? 'true' : null" aria-describedby="error-applied_at">
+                  <span class="field-error" id="error-applied_at" x-show="errors.applied_at" x-text="errors.applied_at"></span>
                 </div>
                 <div class="field">
                   <label for="field-notes">Notes <span class="meta">(optional)</span></label>
@@ -308,6 +310,9 @@
               <div>
                 <div class="banner-error" role="alert" x-show="actionError">
                   <div><strong>Couldn’t complete that.</strong> <span class="meta" x-text="actionError"></span></div>
+                </div>
+                <div class="banner-error" role="alert" x-show="stale">
+                  <div><strong>Couldn’t refresh the page.</strong> <span class="meta">It may be out of date. Reload to see the latest.</span></div>
                 </div>
 
                 <dl class="facts">

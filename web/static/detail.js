@@ -1,5 +1,5 @@
 import { api, describeError, isAbort, latestRequest } from './api.js';
-import { isoDate, statusLabel } from './format.js';
+import { isoDate, stageLabel, statusLabel } from './format.js';
 import { onReturn, setPageTitle } from './page.js';
 
 // One application with its event timeline. status is one of: loading, ready, notfound, error.
@@ -15,6 +15,7 @@ export default (id) => ({
   editError: null,
   working: false, // a write (add/delete) is in flight
   actionError: null,
+  stale: false, // the last refresh after a write failed, so the page may be out of date
   form: { status: '', occurred_at: isoDate(), notes: '' }, // '' until a button is chosen
   today: isoDate(), // the newest date the API accepts, so the date input's max
   dateChosen: false, // the user picked the date, so a new day must not change it
@@ -63,9 +64,7 @@ export default (id) => ({
   // A button says what happened. After an offer the words are the chart's.
   choiceLabel(status) {
     const current = this.app?.current_status;
-    if (current === 'offer') {
-      return { rejected: 'Offer pulled', withdrawn: 'Declined' }[status] ?? statusLabel(status);
-    }
+    if (current === 'offer') return stageLabel(status, 'offer');
     if (status === 'interviewing' && current === 'interviewing') return 'Got another interview';
     const said = { assessment: 'Got an assessment', interviewing: 'Got an interview', offer: 'Got an offer', withdrawn: 'I withdrew' };
     return said[status] ?? statusLabel(status);
@@ -142,6 +141,7 @@ export default (id) => ({
       this.app = await api.getApplication(id, signal);
       if (!this.nextStatuses.includes(this.form.status)) this.form.status = '';
       this.status = 'ready';
+      this.stale = false;
       setPageTitle(`${this.app.company} · ${this.app.role_title}`);
     } catch (err) {
       if (isAbort(err)) return;
@@ -149,8 +149,8 @@ export default (id) => ({
         this.status = 'notfound';
         setPageTitle('Application not found');
       } else if (quiet && this.app) {
-        // The write succeeded but the refresh failed; keep what is on screen and say so.
-        this.actionError = 'Saved, but the page could not refresh. Reload to see the latest.';
+        // A refresh after a write failed; keep what is on screen and say so.
+        this.stale = true;
       } else {
         this.error = describeError(err);
         this.status = 'error';
@@ -189,6 +189,7 @@ export default (id) => ({
     if (this.working || !this.form.status) return;
     this.working = true;
     this.formError = null;
+    this.actionError = null;
     try {
       const notes = this.form.notes.trim();
       await api.createEvent(id, {

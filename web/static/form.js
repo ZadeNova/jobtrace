@@ -14,7 +14,7 @@ export default (id) => ({
   dateChosen: false, // the user picked the date, so a new day must not change it
   stopWatching: null,
   loadedAppliedAt: null, // what the server had, so an edit only sends the date if it changed
-  errors: { company: '', role_title: '' },
+  errors: { company: '', role_title: '', applied_at: '' },
   submitting: false,
   submitError: null,
   request: latestRequest(),
@@ -75,14 +75,15 @@ export default (id) => ({
   validate() {
     this.errors.company = this.fields.company.trim() ? '' : 'Enter the company.';
     this.errors.role_title = this.fields.role_title.trim() ? '' : 'Enter the role.';
-    return !this.errors.company && !this.errors.role_title;
+    this.errors.applied_at = this.fields.applied_at ? '' : 'Enter the date you applied.';
+    return !Object.values(this.errors).some(Boolean);
   },
 
   async submit() {
     if (this.submitting) return;
     this.submitError = null;
     if (!this.validate()) {
-      const first = this.errors.company ? 'company' : 'role_title';
+      const first = Object.keys(this.errors).find((field) => this.errors[field]);
       document.getElementById(`field-${first}`)?.focus();
       return;
     }
@@ -100,14 +101,14 @@ export default (id) => ({
           company,
           role_title,
           notes,
-          ...(applied_at && applied_at !== this.loadedAppliedAt && { applied_at }),
+          ...(applied_at !== this.loadedAppliedAt && { applied_at }),
         });
         location.hash = `#/applications/${id}`;
       } else {
         const created = await api.createApplication({
           company,
           role_title,
-          ...(applied_at && { applied_at }),
+          applied_at,
           ...(notes && { notes }),
         });
         location.hash = `#/applications/${created.id}`;
