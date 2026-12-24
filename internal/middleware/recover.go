@@ -24,9 +24,6 @@ func (t *writeTracker) Write(b []byte) (int, error) {
 	return t.ResponseWriter.Write(b)
 }
 
-// Unwrap lets http.ResponseController reach the real writer (for Flush and the like).
-func (t *writeTracker) Unwrap() http.ResponseWriter { return t.ResponseWriter }
-
 // Recover turns a panic in a handler into a logged error and a 500 response. It sits inside
 // Logging, so the 500 is counted in the request metrics like any other failure. Without it,
 // net/http recovers the panic itself, prints the stack to stderr as plain text, and drops the

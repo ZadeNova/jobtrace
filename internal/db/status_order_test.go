@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-var allStatuses = []string{"applied", "assessment", "interviewing", "offer", "accepted", "rejected", "withdrawn", "ghosted"}
-
 // Every pair, so a rule added or dropped by accident shows up.
 func TestCheckStatusOrder(t *testing.T) {
 	allowed := map[string]string{
@@ -21,8 +19,8 @@ func TestCheckStatusOrder(t *testing.T) {
 		"withdrawn":    "",
 		"ghosted":      "",
 	}
-	for _, from := range allStatuses {
-		for _, to := range allStatuses {
+	for _, from := range Statuses {
+		for _, to := range Statuses {
 			want := slices.Contains(strings.Fields(allowed[from]), to)
 			if got := checkStatusOrder(from, to) == nil; got != want {
 				t.Errorf("%s -> %s allowed = %v, want %v", from, to, got, want)

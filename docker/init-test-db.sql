@@ -1,1 +1,1 @@
-CREATE DATABASE jobtrace_test
+CREATE DATABASE jobtrace_test;

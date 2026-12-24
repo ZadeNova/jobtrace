@@ -41,10 +41,10 @@ remembering to run checks locally.
 **Why:** round_number is computed server-side (see below), but that's a read then a
 write — two requests landing close together could read the same `MAX` and both try to
 insert the same round. A `CHECK` only sees one row at a time so it can't catch this,
-needed an index instead. Shows up as a Postgres unique-violation, which the handler
-maps to a `409` via `errors.As` on the pq error code (`23505`).
-
-There is a test function for this at application_events_test.go under handler folder.
+needed an index instead. The row lock now taken before the number is read makes requests take turns,
+so the index cannot be hit through the API. It stays as the database's own guard, and a violation
+would be logged as a 500, since it would mean a bug. `TestCreateApplicationEventHandler_RoundConflict`
+sends ten rounds at once and expects 1 to 10.
 
 ### `round_number` computed server-side
 
@@ -53,8 +53,8 @@ Round number for a new `interviewing` event comes from the server
 
 **Why:** feeds conversion stats and eventually a Sankey chart, both need rounds in the
 right order. Letting the client send its own round number opens the door to gaps or
-duplicates from a bad client. Server-side computation kills that; the unique index
-above covers the race the computation alone can't.
+duplicates from a bad client. Server-side computation kills that; the row lock covers the race the
+computation alone can't, with the unique index above behind it.
 
 ### `updated_at` via trigger
 
@@ -183,6 +183,9 @@ rather than `log.Fatalf`, so they are logged at ERROR, not INFO.
 
 ### Latency buckets start at 1ms; the dashboard has RED, pool saturation and recent errors
 
+**The dashboard described here was later rebuilt**: see
+[Observability after the first deployment](#observability-after-the-first-deployment).
+
 `http_request_duration_seconds` uses buckets `0.001 … 2.5` (11 buckets, with an edge at 0.1
 for the "slow" threshold) instead of `prometheus.DefBuckets`. DB pool state is exposed with
 the client library's `NewDBStatsCollector` (`go_sql_*`), and the dashboard gained p50/p95/p99,
@@ -200,7 +203,7 @@ change and finer after.
 
 ### Every db function takes a `context.Context`; a cancelled request cancels its query
 
-All ten `internal/db` functions take `ctx` first and use `BeginTx`, `QueryContext`,
+The `internal/db` functions take `ctx` first and use `BeginTx`, `QueryContext`,
 `QueryRowContext` and `ExecContext`. Handlers pass `r.Context()`.
 
 **Why:** tracing needs it, because a span travels in the context and a database span can only be
@@ -395,7 +398,9 @@ earlier, and all 19 with an explicit window. Give a start and end when searching
   Compose file sets explicitly). Alloy sees every container on the Docker host, so on the Pi it
   would also have shipped recall-dsa's and the monitoring stack's logs. Checked with a decoy
   container: absent with the rule, present without it.
-- **Dashboard:** the rate, error-rate, p95 and overall-rate panels exclude `GET /metrics`, so
+- **Dashboard** (later rebuilt, see
+  [Observability after the first deployment](#observability-after-the-first-deployment)): the rate,
+  error-rate, p95 and overall-rate panels exclude `GET /metrics`, so
   Prometheus's own scrape is not counted as traffic (the latency percentile panel already did).
   The "Rate (per-route)" panel had a saved "show only this series" override, left over from a
   click on the legend, that hid every route but `/metrics`; it is removed. The error-rate panel

@@ -260,12 +260,8 @@ func UpdateJobApplication(ctx context.Context, db *sql.DB, id int64, company, ro
 	}
 	defer tx.Rollback()
 
-	// Locking the row keeps events from being added while the dates are checked. It is also the
-	// existence check: a missing application gives sql.ErrNoRows.
-	var lockedID int64
-	err = tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, id).Scan(&lockedID)
-	if err != nil {
-		return JobApplication{}, fmt.Errorf("locking job application: %w", err)
+	if err := lockApplication(ctx, tx, id); err != nil {
+		return JobApplication{}, err
 	}
 
 	if appliedOn != nil {

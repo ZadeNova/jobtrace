@@ -5,6 +5,10 @@ import (
 	"slices"
 )
 
+// Statuses is every status an event can have. The check constraint on application_events holds the
+// same list.
+var Statuses = []string{"applied", "assessment", "interviewing", "offer", "accepted", "rejected", "withdrawn", "ghosted"}
+
 // statusAfter lists which statuses may follow each one. A status that is not a key ends the
 // application: accepted, rejected, withdrawn and ghosted. Nothing leads back to applied. To reopen
 // an application, or to correct a mistake, the latest event is deleted.

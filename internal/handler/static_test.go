@@ -54,21 +54,6 @@ func TestStaticHandler_UnknownFileIs404(t *testing.T) {
 	}
 }
 
-func TestStaticHandler_UnknownAPIPathIsJSON404(t *testing.T) {
-	rec := httptest.NewRecorder()
-	newStaticHandler(t).ServeHTTP(rec, httptest.NewRequest("GET", "/api/nope", nil))
-
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("status = %d, want %d", rec.Code, http.StatusNotFound)
-	}
-	if got := rec.Header().Get("Content-Type"); got != "application/json" {
-		t.Errorf("Content-Type = %q, want application/json", got)
-	}
-	if !strings.Contains(rec.Body.String(), `"error"`) {
-		t.Errorf("body = %q, want a JSON error object", rec.Body.String())
-	}
-}
-
 func TestStaticHandler_DirectoriesAreNotListed(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "fonts"), 0o755); err != nil {

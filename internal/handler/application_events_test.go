@@ -47,11 +47,8 @@ func TestCreateApplicationEventHandler_NotFound(t *testing.T) {
 	}
 }
 
-/*
-Prevents a duplicate round number for a single job application. In case a race condition occurs, where eg 2 requests are sent at almost the same time.
-The unique index in postgres prevents this too.
-This test case is done to check to see if the hTTP request returned is correct.
-*/
+// Interview rounds added at the same moment must not be given the same number. The row lock in
+// CreateApplicationEvent makes them take turns, with the unique index behind it.
 func TestCreateApplicationEventHandler_RoundConflict(t *testing.T) {
 	app, err := jobtracedb.CreateJobApplication(t.Context(), testDB, "Conflict Co", "Test Role", nil, nil)
 	if err != nil {
@@ -64,8 +61,7 @@ func TestCreateApplicationEventHandler_RoundConflict(t *testing.T) {
 	handler := CreateApplicationEventHandler(testDB)
 	idStr := strconv.FormatInt(app.ID, 10)
 
-	// CreateApplicationEvent locks the parent row, so concurrent rounds are handed out one
-	// at a time: every request succeeds and the rounds are exactly 1..n with no duplicates.
+	// Every request succeeds, and the rounds are exactly 1..n.
 	const n = 10
 	type result struct {
 		code  int

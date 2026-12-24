@@ -4,21 +4,10 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"slices"
 
 	jobtracedb "github.com/ZadeNova/jobtrace/internal/db"
-	"github.com/lib/pq"
 )
-
-var validStatuses = map[string]bool{
-	"applied":      true,
-	"assessment":   true,
-	"interviewing": true,
-	"offer":        true,
-	"accepted":     true,
-	"rejected":     true,
-	"withdrawn":    true,
-	"ghosted":      true,
-}
 
 type createApplicationEventRequest struct {
 	Status string  `json:"status"`
@@ -40,7 +29,7 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 			return
 		}
 
-		if !validStatuses[req.Status] {
+		if !slices.Contains(jobtracedb.Statuses, req.Status) {
 			writeError(w, http.StatusBadRequest, "invalid status")
 			return
 		}
@@ -69,19 +58,8 @@ func CreateApplicationEventHandler(db *sql.DB) http.HandlerFunc {
 				return
 			}
 
-			// Check existence first so a bad jobApplicationID surfaces as sql.ErrNoRows,
-
 			if errors.Is(err, sql.ErrNoRows) {
 				writeError(w, http.StatusNotFound, "job application not found")
-				return
-			}
-
-			// 23505 is Postgres's unique-violation code: application_events_unique_round
-			// rejecting a duplicate round from a race, not an unexpected failure.
-
-			var pqErr *pq.Error
-			if errors.As(err, &pqErr) && pqErr.Code == "23505" {
-				writeError(w, http.StatusConflict, "round already recorded, please retry")
 				return
 			}
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -107,7 +108,7 @@ func ListJobApplicationsHandler(db *sql.DB) http.HandlerFunc {
 		var filter jobtracedb.JobApplicationFilter
 
 		if status := r.URL.Query().Get("status"); status != "" {
-			if !validStatuses[status] {
+			if !slices.Contains(jobtracedb.Statuses, status) {
 				writeError(w, http.StatusBadRequest, "invalid status")
 				return
 			}

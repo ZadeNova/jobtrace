@@ -72,6 +72,7 @@ func TestHandlersAnswer500WhenTheDatabaseFails(t *testing.T) {
 		{"update application", UpdateJobApplicationHandler, "PATCH", `{"notes":"x"}`, id},
 		{"delete application", DeleteJobApplicationHandler, "DELETE", "", id},
 		{"create event", CreateApplicationEventHandler, "POST", `{"status":"applied"}`, id},
+		{"update event", UpdateApplicationEventHandler, "PATCH", `{"notes":"x"}`, map[string]string{"id": "1", "event_id": "1"}},
 		{"delete event", DeleteApplicationEventHandler, "DELETE", "", map[string]string{"id": "1", "event_id": "1"}},
 		{"funnel summary", GetFunnelSummaryHandler, "GET", "", nil},
 		{"application flow", GetApplicationFlowHandler, "GET", "", nil},
@@ -101,6 +102,8 @@ func TestHandlersRejectIDsThatAreNotNumbers(t *testing.T) {
 		{"update application", UpdateJobApplicationHandler, "PATCH", `{"notes":"x"}`, bad},
 		{"delete application", DeleteJobApplicationHandler, "DELETE", "", bad},
 		{"create event", CreateApplicationEventHandler, "POST", `{"status":"applied"}`, bad},
+		{"update event, bad application id", UpdateApplicationEventHandler, "PATCH", `{"notes":"x"}`, map[string]string{"id": "abc", "event_id": "1"}},
+		{"update event, bad event id", UpdateApplicationEventHandler, "PATCH", `{"notes":"x"}`, map[string]string{"id": "1", "event_id": "abc"}},
 		{"delete event, bad application id", DeleteApplicationEventHandler, "DELETE", "", map[string]string{"id": "abc", "event_id": "1"}},
 		{"delete event, bad event id", DeleteApplicationEventHandler, "DELETE", "", map[string]string{"id": "1", "event_id": "abc"}},
 	}

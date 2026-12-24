@@ -50,7 +50,7 @@ func GetFunnelSummary(ctx context.Context, db *sql.DB) (FunnelSummary, error) {
 		return FunnelSummary{}, fmt.Errorf("querying funnel summary: %w", err)
 	}
 
-	// Prevent the zero division eorror
+	// Prevent the zero division error
 	if s.TotalApplications > 0 {
 		s.InterviewRate = float64(s.Interviewed) / float64(s.TotalApplications) * 100
 		s.OfferRateOfTotal = float64(s.Offered) / float64(s.TotalApplications) * 100

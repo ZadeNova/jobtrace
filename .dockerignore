@@ -9,4 +9,7 @@
 .claude
 *.md
 docker-compose.yml
+docker-compose.override.yml
+docker/
+scripts/
 observability/

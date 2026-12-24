@@ -17,6 +17,19 @@ type ApplicationEvent struct {
 	Notes            *string   `json:"notes"`
 }
 
+// lockApplication locks the application's row until tx ends. Adding, editing and deleting events,
+// and editing the application, all take this lock before they read the history, so what they read
+// (the latest status, the round number, the neighbouring dates) stays true until they write. It is
+// also the existence check: a missing application gives sql.ErrNoRows.
+func lockApplication(ctx context.Context, tx *sql.Tx, id int64) error {
+	var lockedID int64
+	err := tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, id).Scan(&lockedID)
+	if err != nil {
+		return fmt.Errorf("locking job application: %w", err)
+	}
+	return nil
+}
+
 // CreateApplicationEvent adds an event to an application. occurredOn is the calendar date it is
 // recorded under (nil means today, Singapore time). It may be any date up to today, but not
 // earlier than the application's latest event, so the order events were logged in is always the
@@ -30,13 +43,8 @@ func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID in
 	}
 	defer tx.Rollback()
 
-	// Locking the parent row serialises concurrent inserts for this application, so the
-	// round number read below cannot go stale between the SELECT and the INSERT. It also
-	// doubles as the existence check: a missing application gives sql.ErrNoRows.
-	var lockedID int64
-	err = tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
-	if err != nil {
-		return ApplicationEvent{}, fmt.Errorf("checking job application exists: %w", err)
+	if err := lockApplication(ctx, tx, jobApplicationID); err != nil {
+		return ApplicationEvent{}, err
 	}
 
 	today, err := todaySGT(ctx, tx)
@@ -51,7 +59,6 @@ func CreateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID in
 		return ApplicationEvent{}, ErrDateInFuture
 	}
 
-	// The parent row is locked, so no other event can be added between this read and the insert.
 	var latestStatus string
 	var latest time.Time
 	err = tx.QueryRowContext(ctx,
@@ -123,11 +130,8 @@ func UpdateApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID, e
 	}
 	defer tx.Rollback()
 
-	// The same lock as for adding an event, so the neighbours read below cannot change.
-	var lockedID int64
-	err = tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
-	if err != nil {
-		return ApplicationEvent{}, fmt.Errorf("locking job application: %w", err)
+	if err := lockApplication(ctx, tx, jobApplicationID); err != nil {
+		return ApplicationEvent{}, err
 	}
 
 	var previous, next sql.NullTime
@@ -191,12 +195,8 @@ func DeleteApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID, e
 	}
 	defer tx.Rollback()
 
-	// Locking the parent row blocks concurrent event inserts (their foreign key
-	// check needs a conflicting lock on it), so "latest" can't change under us.
-	var lockedID int64
-	err = tx.QueryRowContext(ctx, `SELECT id FROM job_applications WHERE id = $1 FOR UPDATE`, jobApplicationID).Scan(&lockedID)
-	if err != nil {
-		return fmt.Errorf("locking job application: %w", err)
+	if err := lockApplication(ctx, tx, jobApplicationID); err != nil {
+		return err
 	}
 
 	var latestID int64
@@ -233,5 +233,8 @@ func DeleteApplicationEvent(ctx context.Context, db *sql.DB, jobApplicationID, e
 		return fmt.Errorf("deleting application event: %w", err)
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("committing transaction: %w", err)
+	}
+	return nil
 }
