@@ -36,7 +36,9 @@ failed migration recovery were rehearsed on a stand-in Pi.
 - Make the published image public (once, by hand) and create `.env`.
 - Back up the monitoring files, deploy with an empty database, then connect Prometheus and Grafana,
   following `DEPLOY.md`.
-- Schedule a backup every 3 days and copy the newest to the PC weekly (`scripts/pull-backup.ps1`).
+- Schedule a backup every 3 days. **Done** (2026-12-24): the job is in cron and a restore was tested on
+  the Pi. The first scheduled run is still to be seen. A copy on the PC is optional
+  (`scripts/pull-backup.ps1`).
 - Observability changes after using it (2026-12-24): quieter logs with a `route` filter, an error
   counter, a rebuilt dashboard and a scrape of Alloy. The Alloy job is added to the Pi's
   `prometheus.yml` by hand. **Done:** released as `e0f5038`; every tile read healthy on the Pi.
@@ -44,15 +46,15 @@ failed migration recovery were rehearsed on a stand-in Pi.
   server errors (such as 3 in 10 minutes), and the log collector down or dropping lines. The webhook address never goes in the repository. If the
   rules are files mounted from the checkout, never go back past the commit that added them.
 - Short README update: deployed, with a dashboard screenshot that shows no address or personal data.
-- Going back needs a second published release; the alerts or README commit provides it.
+- Going back to an earlier release was not tried on the Pi, by choice (2026-12-24); it was rehearsed on
+  the PC and the stand-in Pi.
 - Delete the test applications before entering real data.
 - Added after using the deployed app (2026-12-24): the status order is enforced, `assessment` and
   `accepted` are statuses (migration `000008`), and the flow chart was redrawn. Releasing it serves as the second
   release.
 
-**Done when:** it survives a reboot, one release has been gone back, a scheduled backup ran and was
-restored, a copy is on the PC, and stopping the app sends an alert and a recovery message. Only then
-enter real data.
+**Done when:** it survives a reboot, a scheduled backup ran, a restore worked, and stopping the app sends
+an alert and a recovery message. Only then enter real data.
 
 ### 3. Kubernetes on the PC (k3d, test data only)
 
@@ -130,6 +132,8 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 ## Accepted risks and decisions not to change
 
 - **No login on the API.** Access is limited by the network.
+- **Backups are on the same SSD as the database**, with no regular copy elsewhere (2026-12-24). If the
+  drive fails, both are lost.
 - **A device on the home network could reach the app** by routing to the Tailscale address through
   the Pi. It takes someone who is already on that network and knows the address.
 - **Alloy runs as root with the Docker socket.** Resolved if it moves to Kubernetes.

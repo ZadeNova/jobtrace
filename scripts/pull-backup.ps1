@@ -1,5 +1,5 @@
-# Run on the PC, about once a week. Copies the Pi's newest backup into Folder and keeps only the
-# newest 3 copies there:
+# Optional, run on the PC. Copies the Pi's newest backup into Folder and keeps only the newest 3
+# copies there:
 #   powershell -ExecutionPolicy Bypass -File scripts\pull-backup.ps1 <user>@<pi>
 param(
     [Parameter(Mandatory = $true)][string]$From,

@@ -840,8 +840,9 @@ passed. **Not covered:** pulling the published image on the Pi.
 
 **What:** `scripts/backup.sh` takes a `pg_dump` in custom format through the Postgres container, reads it
 back with `pg_restore`, renames it into `~/jobtrace-backups`, then deletes backups 8 days old or more. A
-failure sends a Discord message. It runs every 3 days, and `scripts/pull-backup.ps1`, run by hand on the
-PC, copies the newest one there and keeps 3.
+failure sends a Discord message. It runs every 3 days. `scripts/pull-backup.ps1`, run on a PC, can copy
+the newest one there and keeps 3; it is optional and not in regular use, so a failed SSD would lose the
+database and the backups together (accepted, 2026-12-24).
 
 - **Dumps, not a copy of the data volume:** a dump is consistent while the database is running and can be
   restored into a newer Postgres.
@@ -863,9 +864,10 @@ PC, copies the newest one there and keeps 3.
 database stopped the script failed, pruned nothing and sent its message to a local stand-in. With the
 database replaced by a stand-in, backups 3, 6 and 7 days old were kept and 8, 9 and 12 pruned. With `ssh`
 and `scp` replaced by stand-ins, `pull-backup.ps1` kept the newest 3 and left the PC's copies alone when
-listing or copying failed. **Not covered:** the Pi, a real Discord webhook, a copy from the real Pi, and
-restoring a backup from an older schema. Cron and file permissions were checked later on the stand-in Pi
-below.
+listing or copying failed. On the Pi (2026-12-24), a test message reached the real Discord webhook, and a
+restore removed a record added after the backup. **Not covered:** a scheduled run on the Pi, the script's
+own failure message there, a copy from the real Pi, and restoring a backup from an older schema. Cron and
+file permissions were checked earlier on the stand-in Pi below.
 
 ### The deploy script
 

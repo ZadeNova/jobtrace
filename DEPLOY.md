@@ -309,8 +309,8 @@ Setup:
    That is 03:15 on the 1st, 4th, 7th and so on of each month, sometimes closer together where one
    month meets the next. A run missed because the Pi was off is not made up.
 
-The backups are on the same disk as the database, so copy them to your PC every week. In PowerShell,
-from the repository on the PC:
+The backups are on the same disk as the database, so a failed drive loses both. To keep a copy on
+your PC as well (optional), run this in PowerShell from the repository on the PC:
 
 ```
 powershell -ExecutionPolicy Bypass -File scripts\pull-backup.ps1 <user>@<pi>
