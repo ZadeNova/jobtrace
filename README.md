@@ -1,41 +1,120 @@
 # JobTrace
 
-A job application tracker I built for fun, to learn the basics.
+A job application tracker that runs on a Raspberry Pi at home, with metrics, logs, traces,
+alerts and backups around it.
 
-I wanted to see how a Go backend is put together, and how observability works: what
-metrics, logs and traces are, and what tools people use for them. A job tracker gave me
-something small enough to finish and real enough to use.
+![The Grafana dashboard](docs/images/dashboard.png)
 
-You can add applications, log status changes over time (assessment, interview rounds, offer,
-accepted, rejected, withdrawn, ghosted), filter the list, and open a stats page with a Sankey diagram of how
-applications moved between stages.
+I made this for fun and because I was curious. I wanted to understand how a Go backend is put
+together and how observability works in practice: what metrics, logs and traces are, and what
+they tell you once an app is running. I also used it to try Alpine.js, which was new to me. A
+job tracker is small enough to finish and real enough to use, so the app itself is simple on
+purpose.
 
-It has some downsides. It's a single-user app with no accounts, since doing multi-user
-properly would be overkill for something I'm building to learn. Concurrency is light: Go
-serves every request in its own goroutine, so requests do run in parallel, but the one real
-shared-state problem is numbering an application's interview rounds, which a database row
-lock handles (a test sends 10 requests at once). And Postgres plus this much monitoring is
-more than one user needs, but that was the point.
+## The app
 
-## What's in it
+You add applications, record what happens to each one (assessment, interview rounds, offer,
+accepted, rejected, withdrawn, ghosted), filter the list, and see a Sankey chart of how they
+moved between stages.
 
-Go with only `net/http`, Postgres through `database/sql`, and a frontend in plain
-HTML, CSS and JavaScript with Alpine.js and Plotly. No build step, no Node. It all runs
-in Docker Compose.
+![The stats page: 121 applications and how far they got](docs/images/app.png)
 
-For observability there's Prometheus for metrics, JSON logs that Alloy ships to Loki, and
-Grafana on top. Traces (OpenTelemetry and Tempo) are in too: each API request becomes a trace,
-its log lines carry the trace ID, and Grafana links a log line to its trace and back.
+![One application's timeline, at its second interview](docs/images/google.png)
 
-Why I picked things the way I did is in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md).
+## Why these tools
 
-## Not finished
+**The app**
 
-It runs on my Raspberry Pi, with a backup every 3 days and a Discord message when the app or
-its database is down. Still to come: Kubernetes, and a better version of this README.
-[PLAN.md](PLAN.md) lists what comes next, the open items and the risks I have accepted.
+- **Go:** it compiles to a single binary, so the image is small and easy to run on a Pi, and I
+  wanted to get to know it. I didn't use Rust because this app mostly waits on its database, so
+  Rust's extra speed and control wouldn't pay for the steeper learning curve.
+- **Only `net/http`:** Go's own router matches methods and path parameters, which is all this
+  API needs, and without a framework I can see how requests are handled.
+- **Postgres:** SQLite would have been enough for one user. I wanted to work with a real
+  database server, the kind most backends use.
+- **`database/sql`, no ORM:** the SQL is written out in full, so no library hides what runs. I
+  considered sqlc, but tests against a real database already catch the mistakes it would have.
+- **Alpine.js, not React:** frontend isn't what I set out to learn, and this needs no Node and
+  no build step.
+- **Plotly:** it draws Sankey charts.
 
-## Running it
+**Watching it**
+
+- **Prometheus and Grafana:** widely used, and the Pi already ran both.
+- **Loki:** it indexes a few labels instead of every word, so it needs far less than
+  Elasticsearch. That matters on 4 GB of memory.
+- **Alloy:** it collects the logs. Promtail, the usual choice before, is no longer supported.
+- **OpenTelemetry and Tempo:** OpenTelemetry is the vendor-neutral standard for traces, and
+  Tempo shows them in the same Grafana. Metrics use Prometheus's own library.
+
+**Running it**
+
+- **Docker Compose:** one machine and one command. Kubernetes comes next, to learn it.
+- **GitHub Actions:** the code already lives on GitHub.
+- **Tailscale:** I can reach the app from my own devices without opening it to the internet.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    browser[Browser] --> app[Go app]
+    app --> db[(Postgres)]
+    app -- metrics --> prom[Prometheus]
+    app -- logs --> alloy[Alloy] --> loki[Loki]
+    app -- traces --> tempo[Tempo]
+    prom --> grafana[Grafana]
+    loki --> grafana
+    tempo --> grafana
+    grafana -- alerts --> discord[Discord]
+```
+
+Every API request becomes a trace, its log lines carry the trace ID, and Grafana links a log
+line to its trace and back.
+
+![Database, memory and log panels on the dashboard](docs/images/dashboard-logs.png)
+
+## Running on the Pi
+
+- **Releases:** GitHub Actions runs the checks and tests, builds an ARM64 image, starts it to
+  make sure it works, and publishes it. On the Pi, one script downloads it, backs up the
+  database, starts it and waits until it is healthy.
+- **Backups:** every 3 days, with a Discord message if one fails. I have tested restoring one.
+- **Alerts:** a Discord message when the app or its database is down for about 2 minutes, and
+  another when it is fixed.
+- **Access:** over Tailscale only. The Pi runs other things too, so JobTrace shares its
+  Grafana and Prometheus, and each of its containers has a memory limit.
+
+The full steps are in [DEPLOY.md](DEPLOY.md).
+
+## How I used AI
+
+I used Claude Code, Anthropic's coding tool. Claude wrote the code, reviewed it and drafted the
+documentation, including this page. I chose what to build, approved changes before they went in,
+asked it to explain what I didn't understand, and ran the deployment on the Pi.
+
+## What it doesn't do
+
+- There are no accounts or login. It is for one person, and access is limited by the network.
+- The backups are on the same drive as the database.
+- It is more monitoring than one user needs. That was the point.
+- With one user there is very little traffic, so the metrics, logs and traces never have much to
+  show.
+
+## Future plans
+
+**Kubernetes.** Next is running JobTrace on k3s, first on my PC and then on the Pi, because I
+want to learn it.
+
+**An AIOps project.** I am curious whether software can notice that something has broken and
+work out why, using metrics, logs and traces. JobTrace can't answer that: one user makes too
+little traffic, and the app is too simple to fail in interesting ways. It also never needed
+Redis or a queue, which I want to learn. So the new project will have a backend with both, which
+I can put under load and break on purpose (chaos engineering).
+
+[PLAN.md](PLAN.md) has what is left here, and [DESIGN_DECISIONS.md](DESIGN_DECISIONS.md)
+explains why things are the way they are.
+
+## Run it yourself
 
 You need Docker.
 
@@ -43,77 +122,22 @@ You need Docker.
 cp .env.example .env
 ```
 
-Open `.env` and type a password for `POSTGRES_PASSWORD` (the database) and for
-`GRAFANA_ADMIN_PASSWORD` (the Grafana login, user `admin`). There are no default passwords:
-`docker compose` refuses to start while either is empty. A password containing `$` or `#`
-must be in single quotes, for example `POSTGRES_PASSWORD='my$pass#1'`, and cannot contain a
-single quote itself. `.env` is not committed.
+Open `.env` and set `POSTGRES_PASSWORD` and `GRAFANA_ADMIN_PASSWORD`. Then:
 
 ```
 docker compose up -d --build
 ```
 
-Then open http://localhost:8081. Grafana is on port 3000, Prometheus on 9090 and Alloy's debug UI
-on 12345. Only the app's port can be reached from another machine, and only at the address in
-`APP_BIND_ADDRESS` in `.env` (`127.0.0.1` by default, so only this machine). On the Raspberry Pi,
-set it to the Pi's Tailscale address; every other port stays on `127.0.0.1`.
+The app is at http://localhost:8081 and Grafana at http://localhost:3000 (user `admin`).
 
-Compose also reads `docker-compose.override.yml`, which adds Prometheus and Grafana. The Pi already
-runs both, so its `.env` sets `COMPOSE_FILE=docker-compose.yml` to leave them out.
-`docker/seed-dev.sql` has example data for a separate demo database, and the comment at
-the top says how to use it.
-
-### Alloy's debug UI
-
-Alloy is the agent that reads the containers' logs and sends them to Loki. Its UI shows the
-pipeline as a graph: the containers it found, whether each stage is healthy, and whether pushing
-to Loki is failing. Open it when logs stop appearing in Grafana; `docker logs jobtrace-alloy` is
-the quick alternative.
-
-It is published on `127.0.0.1:12345` only, so it is not reachable from other machines, Tailscale
-included. On the machine running the stack, open http://localhost:12345. On the Raspberry Pi, open
-a tunnel from your PC and then browse to the same address on the PC:
-
-```
-ssh -L 12345:localhost:12345 <pi-user>@<pi-hostname-or-tailscale-address>
-```
-
-Then open http://localhost:12345 and use "Graph" to see the components. Close the tunnel with
-Ctrl+C. If port 12345 is busy on your PC, use another local port, for example
-`-L 22345:localhost:12345`, and open that one.
-
-### Changing a password later
-
-Postgres reads its password only when it first creates its data volume, and Grafana only the
-first time it starts, so editing `.env` afterwards changes nothing by itself. Change it inside
-the service first, then update `.env` and recreate the containers:
-
-```
-docker compose exec postgres psql -U jobtrace -d jobtrace -c "ALTER USER jobtrace PASSWORD 'new-password'"
-docker compose exec grafana grafana cli admin reset-admin-password 'new-password'
-# edit .env, then:
-docker compose up -d
-```
-
-(A single quote in the Postgres password has to be doubled inside the SQL string.)
-
-## Tests
-
-They use a real Postgres:
+To run the tests, which use a real Postgres:
 
 ```
 docker compose up -d postgres
 go test -race -p 1 ./...
 ```
 
-The test database (`jobtrace_test`) is created the first time Postgres makes its data volume. If you
-already had a volume from before that, create it once with
-`docker compose exec postgres psql -U jobtrace -c "CREATE DATABASE jobtrace_test"`.
-
-The tests connect to `localhost`. To use a database somewhere else (another container or
-machine), set `TEST_POSTGRES_HOST`. Each package empties the test database when it starts.
-
-`-p 1` runs one package at a time. They share a database and some tests compare row
-counts, so running them together makes them flaky.
-
-The UI is described in [frontend.md](frontend.md) and [design.md](design.md).
+The tests empty the `jobtrace_test` database, and `-p 1` stops packages sharing it at the same
+time. `docker/seed-dev.sql` has example data for a separate demo database, and the comment at
+the top says how to use it. The UI is described in [frontend.md](frontend.md) and
+[design.md](design.md).

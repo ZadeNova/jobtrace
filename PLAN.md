@@ -45,10 +45,10 @@ failed migration recovery were rehearsed on a stand-in Pi.
 - Alerts to Discord: app down, or database down, for about 2 minutes, so a release does not set them
   off. **Done** (2026-12-24): released as `fa9f145`, and stopping the app on the Pi sent both messages.
   Never go back past that commit: Grafana mounts its alert file.
-- Short README update: deployed, with a dashboard screenshot that shows no address or personal data.
+- README rewritten with screenshots. **Done** (2026-12-25).
 - Going back to an earlier release was not tried on the Pi, by choice (2026-12-24); it was rehearsed on
   the PC and the stand-in Pi.
-- Delete the test applications before entering real data.
+- Delete the test applications before entering real data. **Done** (2026-12-24): real data is in.
 - Added after using the deployed app (2026-12-24): the status order is enforced, `assessment` and
   `accepted` are statuses (migration `000008`), and the flow chart was redrawn. Releasing it serves as the second
   release.
@@ -132,6 +132,8 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 ## Accepted risks and decisions not to change
 
 - **No login on the API.** Access is limited by the network.
+- **The README's screenshots show real applications** (the totals, and the Google one with its interview
+  dates), by choice (2026-12-25).
 - **Backups are on the same SSD as the database**, with no regular copy elsewhere (2026-12-24). If the
   drive fails, both are lost.
 - **A device on the home network could reach the app** by routing to the Tailscale address through

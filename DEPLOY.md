@@ -415,6 +415,40 @@ This **replaces everything in the database** with what the backup holds.
    or the failed migration would run again.
 6. Check your applications are there.
 
+## Alloy's debug UI
+
+Alloy is the agent that reads the containers' logs and sends them to Loki. Its page shows the
+pipeline as a graph: the containers it found, whether each stage is healthy, and whether pushing to
+Loki is failing. Open it when logs stop appearing in Grafana; `docker logs jobtrace-alloy` is the
+quick alternative.
+
+It is published on `127.0.0.1:12345` only, so other machines cannot reach it, Tailscale included. On
+the machine running the stack, open http://localhost:12345. For the Pi, open a tunnel from your PC
+and browse to the same address on the PC:
+
+```
+ssh -L 12345:localhost:12345 <user>@<pi>
+```
+
+Then use "Graph" to see the components. Close the tunnel with Ctrl+C. If port 12345 is busy on your
+PC, use another one, for example `-L 22345:localhost:12345`.
+
+## Changing a password later
+
+Postgres reads its password only when it first creates its data volume, and Grafana only the first
+time it starts, so editing `.env` afterwards changes nothing by itself. Change it inside the service
+first, then update `.env` and recreate the containers. The Grafana line is for the stack on a PC; the
+Pi's Grafana is not JobTrace's.
+
+```
+docker compose exec postgres psql -U jobtrace -d jobtrace -c "ALTER USER jobtrace PASSWORD 'new-password'"
+docker compose exec grafana grafana cli admin reset-admin-password 'new-password'
+# edit .env, then:
+docker compose up -d
+```
+
+A single quote in the Postgres password has to be doubled inside the SQL string.
+
 ## Disk use
 
 What keeps the SSD from filling up:
