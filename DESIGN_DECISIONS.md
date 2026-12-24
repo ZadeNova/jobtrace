@@ -6,7 +6,9 @@ Split into two endpoints instead of one combined check.
 
 - `/healthz` (liveness) — confirms the process is running. No dependency checks.
 - `/readyz` (readiness) — confirms the app can serve traffic, by pinging Postgres
-  (2s timeout via `context.WithTimeout`).
+  (2s limit). The ping runs on its own goroutine: a `context.WithTimeout` alone did not bound it,
+  because `lib/pq` asks Postgres to cancel and then waits for the reply, so with a frozen database
+  `/readyz` never answered and `database_ready` stayed 1.
 
 **Why:** conflating the two is a known anti-pattern — if something uses a DB-checking
 endpoint for liveness, a temporary DB blip causes unnecessary restarts. No orchestrator
@@ -235,9 +237,9 @@ a copy of the request and the mux records the matched route on the request it is
 
 **Database spans:** `otelsql.Open` replaces `sql.Open` (v0.44.0, community-maintained and
 pre-1.0, so pinned). Each query is a child span only because Stage 1 passes the context in.
-It records the SQL text with `$1` placeholders, not values. Its default spans include
-`sql.conn.reset_session` and `sql.rows`, which are noise; not trimmed yet, decide after reading
-real traces.
+It records the SQL text with `$1` placeholders, not values. `sql.conn.reset_session` spans are
+turned off: the readiness ping belongs to no request, so each check was stored as a trace of its own,
+about 2,700 a day. `sql.rows` spans are kept.
 
 ### Telemetry is kept for 7 days; Docker's own log files are capped by size
 

@@ -57,7 +57,18 @@ func readyzHandler(db *sql.DB) http.HandlerFunc {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
-		err := db.PingContext(ctx)
+		// The ping has its own goroutine because the context alone does not bound it: when it
+		// expires, lib/pq asks Postgres to cancel and then waits for the reply, which a frozen
+		// server never sends. The channel is buffered so that a late ping can still finish.
+		ping := make(chan error, 1)
+		go func() { ping <- db.PingContext(ctx) }()
+
+		var err error
+		select {
+		case err = <-ping:
+		case <-ctx.Done():
+			err = ctx.Err()
+		}
 
 		if err != nil {
 			databaseReady.Set(0)
@@ -108,7 +119,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	db, err := otelsql.Open("postgres", dsn)
+	// The pool resets a connection before reusing it. For the readiness ping there is no request to
+	// attach that to, so each check would be stored as a trace of its own.
+	db, err := otelsql.Open("postgres", dsn, otelsql.WithSpanOptions(otelsql.SpanOptions{OmitConnResetSession: true}))
 	if err != nil {
 		slog.Error("failed to open db", "error", err)
 		os.Exit(1)

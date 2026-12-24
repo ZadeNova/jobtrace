@@ -1,12 +1,16 @@
 package main
 
 import (
+	"context"
 	"database/sql"
+	"database/sql/driver"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/ZadeNova/jobtrace/internal/testdb"
 	dto "github.com/prometheus/client_model/go"
@@ -28,6 +32,47 @@ func probe(t *testing.T, handler http.HandlerFunc, target string) *httptest.Resp
 	rec := httptest.NewRecorder()
 	handler(rec, httptest.NewRequest("GET", target, nil))
 	return rec
+}
+
+// frozenDatabase stands for a Postgres that is running but not answering: connecting does not
+// return, whatever the context says, until release is closed.
+type frozenDatabase struct{ release chan struct{} }
+
+func (f frozenDatabase) Connect(context.Context) (driver.Conn, error) {
+	<-f.release
+	return nil, errors.New("released")
+}
+
+func (f frozenDatabase) Driver() driver.Driver { return nil }
+
+func TestReadyzDoesNotWaitForAFrozenDatabase(t *testing.T) {
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	release := make(chan struct{})
+	db := sql.OpenDB(frozenDatabase{release})
+	t.Cleanup(func() { close(release); db.Close() })
+	databaseReady.Set(1)
+
+	answered := make(chan int, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		readyzHandler(db)(rec, httptest.NewRequest("GET", "/readyz", nil))
+		answered <- rec.Code
+	}()
+
+	select {
+	case code := <-answered:
+		if code != http.StatusServiceUnavailable {
+			t.Errorf("status = %d, want %d", code, http.StatusServiceUnavailable)
+		}
+		if got := readyGauge(t); got != 0 {
+			t.Errorf("database_ready = %v, want 0", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("readyz had not answered after 5s")
+	}
 }
 
 func readyGauge(t *testing.T) float64 {
