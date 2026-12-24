@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Backs up JobTrace's database to BACKUP_DIR (default ~/jobtrace-backups, outside the repository
-# so the data cannot end up in git or in an image) and deletes backups older than 14 days.
-# Runs nightly from cron on the Pi. If anything fails, a message goes to Discord, using
+# so the data cannot end up in git or in an image) and deletes backups 8 days old or more.
+# Runs every 3 days from cron on the Pi. If anything fails, a message goes to Discord, using
 # DISCORD_WEBHOOK_URL from .env. Restoring is described in DEPLOY.md.
 set -euo pipefail
 
@@ -57,7 +57,8 @@ docker compose exec -T postgres pg_restore --file=/dev/null < "$partial"
 mv "$partial" "$file"
 
 # Only reached when the new backup is good, so a run of failures never removes the last one.
+# By age, not by count, so the backups taken by several deploys cannot push out the older ones.
 find "$backup_dir" -maxdepth 1 \( -name 'jobtrace-*.dump' -o -name 'jobtrace-*.partial' \) \
-  -mtime +13 -delete
+  -mtime +7 -delete
 
 echo "backup: wrote $file"

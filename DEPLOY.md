@@ -290,9 +290,9 @@ this one runs first.
 
 ## Backups
 
-`scripts/backup.sh` writes the database to `~/jobtrace-backups` and deletes backups older than 14
-days, but only after the new one has been written and read back. If it fails, it sends a message to
-Discord.
+`scripts/backup.sh` writes the database to `~/jobtrace-backups` and deletes backups 8 days old or
+more, but only after the new one has been written and read back. Run every 3 days, that keeps 3
+scheduled backups, plus the ones taken by recent deploys. If it fails, it sends a message to Discord.
 
 Setup:
 
@@ -303,14 +303,21 @@ Setup:
 4. Schedule it with `crontab -e`, replacing `<user>` and the folder:
 
    ```
-   15 3 * * * /home/<user>/jobtrace/scripts/backup.sh >> /home/<user>/jobtrace-backups/backup.log 2>&1
+   15 3 */3 * * /home/<user>/jobtrace/scripts/backup.sh >> /home/<user>/jobtrace-backups/backup.log 2>&1
    ```
 
-The backups are on the same disk as the database, so copy them to your PC every week:
+   That is 03:15 on the 1st, 4th, 7th and so on of each month, sometimes closer together where one
+   month meets the next. A run missed because the Pi was off is not made up.
+
+The backups are on the same disk as the database, so copy them to your PC every week. In PowerShell,
+from the repository on the PC:
 
 ```
-scp "<user>@<pi>:jobtrace-backups/*.dump" <folder-on-the-pc>
+powershell -ExecutionPolicy Bypass -File scripts\pull-backup.ps1 <user>@<pi>
 ```
+
+It copies the newest backup into `jobtrace-backups` in your user folder and keeps the newest 3 there.
+Windows blocks scripts by default; `-ExecutionPolicy Bypass` allows this one run.
 
 A message is only sent if the script runs. It cannot tell you that the Pi was off or that cron did not
 start it.
@@ -320,7 +327,7 @@ start it.
 This **replaces everything in the database** with what the backup holds.
 
 1. Back up the current state first, so this can be undone: `scripts/backup.sh`. That also deletes
-   backups that have reached 14 days, so if you want one of the oldest, copy it elsewhere before this.
+   backups that have reached 8 days, so if you want one of the oldest, copy it elsewhere before this.
 2. Stop the app: `docker compose stop app`
 3. Replace the database with an empty one:
 
@@ -349,7 +356,8 @@ What keeps the SSD from filling up:
 | Traces (Tempo) | 7 days | `observability/tempo.yaml` |
 | Metrics | 15 days, Prometheus's default | The Pi's own Prometheus, not this repository |
 | Docker's log of each JobTrace container | 2 files of 5 MB | `docker-compose.yml` |
-| Backups | Older than 14 days are deleted when a backup runs | `scripts/backup.sh` |
+| Backups | 8 days old or more are deleted when a backup runs | `scripts/backup.sh` |
+| Copies on the PC | The newest 3 | `scripts/pull-backup.ps1` |
 
 Not cleaned up: each release leaves its app image on the Pi, about 35 MB. The database grows only
 with what you enter.

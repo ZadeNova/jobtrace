@@ -86,7 +86,7 @@ before touching frontend code, and update them in the same change as any fronten
 - `migrations/` — numbered up and down SQL files.
 - `observability/` — Prometheus, Loki, Tempo, Alloy and Grafana configuration.
 - `docker/` — database init and demo seed scripts.
-- `scripts/` — shell scripts run on the Pi; `DEPLOY.md` says how.
+- `scripts/` — shell scripts run on the Pi, and `pull-backup.ps1` run on the PC; `DEPLOY.md` says how.
 - `web/static/` — frontend assets.
 
 Keep layers separated: `handler` doesn't touch SQL, `db` doesn't touch `http.ResponseWriter`.

@@ -18,8 +18,8 @@ January.
   `job="jobtrace"`.
 - **Done.** CI: build on a GitHub ARM runner, start the image to check it, and publish it from `main` to GHCR,
   tagged with the commit ID, after the tests pass.
-- **Done.** `backup.sh`: write to a temporary name, rename on success, only then delete backups older than 14
-  days. Send a message if it fails.
+- **Done.** `backup.sh`: write to a temporary name, rename on success, only then delete old backups. Send a
+  message if it fails.
 - **Done.** `deploy.sh`: download, back up, start, wait until healthy. Save the version in `.env`. No automatic
   rollback.
 - **Done.** Grafana provisioning files for the Pi's existing Grafana.
@@ -36,7 +36,7 @@ failed migration recovery were rehearsed on a stand-in Pi.
 - Make the published image public (once, by hand) and create `.env`.
 - Back up the monitoring files, deploy with an empty database, then connect Prometheus and Grafana,
   following `DEPLOY.md`.
-- Schedule nightly backups and a weekly copy to the PC.
+- Schedule a backup every 3 days and copy the newest to the PC weekly (`scripts/pull-backup.ps1`).
 - Observability changes after using it (2026-12-24): quieter logs with a `route` filter, an error
   counter, a rebuilt dashboard and a scrape of Alloy. The Alloy job is added to the Pi's
   `prometheus.yml` by hand. **Done:** released as `e0f5038`; every tile read healthy on the Pi.

@@ -839,23 +839,33 @@ passed. **Not covered:** pulling the published image on the Pi.
 ### Backups
 
 **What:** `scripts/backup.sh` takes a `pg_dump` in custom format through the Postgres container, reads it
-back with `pg_restore`, renames it into `~/jobtrace-backups`, then deletes backups older than 14 days. A
-failure sends a Discord message.
+back with `pg_restore`, renames it into `~/jobtrace-backups`, then deletes backups 8 days old or more. A
+failure sends a Discord message. It runs every 3 days, and `scripts/pull-backup.ps1`, run by hand on the
+PC, copies the newest one there and keeps 3.
 
 - **Dumps, not a copy of the data volume:** a dump is consistent while the database is running and can be
   restored into a newer Postgres.
 - **Temporary name, then rename:** a half-written file is never mistaken for a backup.
 - **Delete only after success:** if backups quietly fail for weeks, the last good one stays.
+- **Every 3 days:** the app is used rarely, so at most 3 days of entries to retype is acceptable.
+  Changed from nightly and 14 days (2026-12-24).
+- **Delete by age on the Pi, not by count:** deploys take backups too, so keeping "the newest 3" would
+  let a few deploys in one afternoon remove every older one.
+- **The PC pulls the copy:** the Pi needs no way into the PC, and the PC keeps its copies if the Pi's
+  folder is emptied.
 - **No database password in the script:** it uses the container's own login.
 - **Outside the repository:** personal data cannot be committed or end up in the public image.
 - **Discord** over email and Telegram: one address to set up, and Grafana supports it for the alerts.
 - **Restore into an empty database** rather than over the old one, so nothing a newer migration added is
   left behind. The current state is backed up first.
 
-**Checked:** on a PC, a record deleted after a backup came back after the documented restore; a 20 day old
-backup was pruned and a 10 day old one kept; with the database stopped the script failed, pruned nothing
-and sent its message to a local stand-in. **Not covered:** the Pi, a real Discord webhook, and restoring
-a backup from an older schema. Cron and file permissions were checked later on the stand-in Pi below.
+**Checked:** on a PC, a record deleted after a backup came back after the documented restore; with the
+database stopped the script failed, pruned nothing and sent its message to a local stand-in. With the
+database replaced by a stand-in, backups 3, 6 and 7 days old were kept and 8, 9 and 12 pruned. With `ssh`
+and `scp` replaced by stand-ins, `pull-backup.ps1` kept the newest 3 and left the PC's copies alone when
+listing or copying failed. **Not covered:** the Pi, a real Discord webhook, a copy from the real Pi, and
+restoring a backup from an older schema. Cron and file permissions were checked later on the stand-in Pi
+below.
 
 ### The deploy script
 
