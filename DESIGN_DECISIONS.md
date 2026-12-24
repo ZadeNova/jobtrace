@@ -793,8 +793,8 @@ metrics, every 30 seconds, and a log line only if it fails.
 **Image name:** `ghcr.io/zadenova/jobtrace:${JOBTRACE_VERSION:-local}`. Tagged by commit ID rather
 than pinned by digest, because CI publishes each tag once.
 
-**Dashboard:** every query filters `job="jobtrace"`, since the Pi's Prometheus is shared, and the
-request panels leave out `/metrics`, `/healthz` and `/readyz`, which would drown real traffic.
+**Dashboard:** every query for the app's metrics filters `job="jobtrace"`, since the Pi's Prometheus is
+shared, and the request panels leave out `/metrics`, `/healthz` and `/readyz`, which would drown real traffic.
 
 **Checked:** the rendered configuration differs from before only in the app's healthcheck and image; Pi
 mode needs no Grafana password; on a running stack every dashboard query returned data, and the health
@@ -994,8 +994,25 @@ logs by route, and the dashboard was a row of per-second rates that one person's
 - **`database_ready` is a gauge** set by each readiness check. The tile first counted failed checks,
   which said "OK" with Postgres stopped: a counter records that something happened, a gauge says how
   things are now.
+- **Request counts, the p95 tile and the per-route table are read from the logs.** `increase()`
+  cannot see what a series counted before it was first scraped, so 12 new applications showed as 0
+  after a start. The logs have one line per request, with its exact duration. They leave out: requests
+  from before this release (no `route` label), requests older than the 7 days Loki keeps, a response
+  cut off by a panic (it logs the panic, not a request line) and `/api/` requests that match no route.
+  Server errors and the latency chart stay on Prometheus metrics; the chart cannot show above 2.5 s,
+  the largest bucket.
 - **Loki logs warnings and errors only.** At `info` it logs each query, Alloy stores those lines back
   in Loki, and one open dashboard wrote thousands of them.
+- **Memory is shown as a share of each limit**, because the app near its 64 MiB would barely move on
+  an axis that also holds Alloy near 384 MiB. The limits are written into the two queries, so change
+  them together with `docker-compose.yml`.
 - **Prometheus scrapes Alloy** (`localhost:12345` on the Pi, whose Prometheus is on the host network,
   so no new port). Once health checks are not logged, a quiet app logs nothing, so "no log lines"
   cannot mean "logging is broken"; "Alloy is down or dropping lines" can. Three metrics are kept.
+- **The dashboard** reads top to bottom: is it working (app, database, log collector, requests, errors,
+  p95), traffic and speed (by result, over time, per route), database and memory, then logs. It shows
+  counts over the selected range (24 hours by default) rather than rates per second. The p95 and
+  request numbers cover `/api/` only, so page files do not flatter them. p99 and the average wait for
+  a connection were dropped: too few requests for either to mean anything.
+- **The log panel shows one short line per request.** The "Open trace" pattern was widened to match
+  `trace_id=` as well as the JSON field, so the link still works on it.

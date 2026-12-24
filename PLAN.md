@@ -37,8 +37,11 @@ failed migration recovery were rehearsed on a stand-in Pi.
 - Back up the monitoring files, deploy with an empty database, then connect Prometheus and Grafana,
   following `DEPLOY.md`.
 - Schedule nightly backups and a weekly copy to the PC.
-- Alerts to Discord: app down for about 2 minutes, so a release does not set it off, and a count of
-  server errors (such as 3 in 10 minutes). The webhook address never goes in the repository. If the
+- Observability changes after using it (2026-12-24): quieter logs with a `route` filter, an error
+  counter, a rebuilt dashboard and a scrape of Alloy. The Alloy job is added to the Pi's
+  `prometheus.yml` by hand.
+- Alerts to Discord: app down for about 2 minutes, so a release does not set it off, a count of
+  server errors (such as 3 in 10 minutes), and the log collector down or dropping lines. The webhook address never goes in the repository. If the
   rules are files mounted from the checkout, never go back past the commit that added them.
 - Short README update: deployed, with a dashboard screenshot that shows no address or personal data.
 - Going back needs a second published release; the alerts or README commit provides it.
@@ -120,7 +123,6 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 | Item | When |
 |---|---|
 | Loki, Tempo and Alloy have no `GOMEMLIMIT`, so they could be killed at their memory limit. Set about 75 to 80% of each limit from real Pi data | After a week on the Pi |
-| Proposed, not approved: log the route and drop successful health checks; rework the dashboard; add an error counter that starts at 0; have the Pi's Prometheus watch Alloy, for the "no logs" alert | Before the alerts |
 | Plotly 2.35.0 is a major version behind; Alpine and the Docker images were not checked for updates | Not planned |
 | Synthetic load generator, against a separate database, never the real one. Set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1` for a load run | Optional |
 
