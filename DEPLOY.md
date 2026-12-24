@@ -124,7 +124,18 @@ These steps change the monitoring stack that already runs on the Pi, so they run
      - job_name: 'jobtrace'
        static_configs:
          - targets: ['<tailscale-address>:8081']
+     # Whether logs are being collected. Only the few series the dashboard uses are kept.
+     - job_name: 'alloy'
+       static_configs:
+         - targets: ['localhost:12345']
+       metric_relabel_configs:
+         - source_labels: [__name__]
+           regex: 'loki_write_sent_entries_total|loki_write_dropped_entries_total|process_resident_memory_bytes'
+           action: keep
    ```
+
+   If you connected JobTrace before the `alloy` job was added here, add just that job, then do
+   step 5, and run `docker compose restart grafana` so that "Open trace" works on the new log lines.
 
 5. Check the file, and only if it passes, restart Prometheus:
 
@@ -167,7 +178,7 @@ These steps change the monitoring stack that already runs on the Pi, so they run
    ```
 
 9. Check: your own dashboards still work, the three `JobTrace` data sources pass "Save & test", and
-   the JobTrace dashboard shows data after you have used the app. In Explore, `JobTrace Loki` returns
+   the JobTrace dashboard shows data after you have used the app, with "Log collector" reading Up. In Explore, `JobTrace Loki` returns
    lines for `{container="jobtrace-app"}`, and "Open trace" on one of them shows its trace. If the
    dashboard is not listed, open `http://<tailscale-address>:3000/d/adzvf4w`. Then `sudo reboot` and
    check once more.

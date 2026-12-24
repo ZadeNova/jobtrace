@@ -6,6 +6,9 @@ auth_enabled: false
 
 server:
   http_listen_port: 3100
+  # At the default, info, Loki logs every query it runs, and Alloy stores those lines back in
+  # Loki: an open dashboard then writes thousands of lines about itself.
+  log_level: warn
 
 common:
   instance_addr: 127.0.0.1

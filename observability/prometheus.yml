@@ -5,3 +5,12 @@ scrape_configs:
   - job_name: "jobtrace"
     static_configs:
       - targets: ["app:8080"]
+
+  # Whether logs are being collected. Only the few series the dashboard uses are kept.
+  - job_name: "alloy"
+    static_configs:
+      - targets: ["alloy:12345"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "loki_write_sent_entries_total|loki_write_dropped_entries_total|process_resident_memory_bytes"
+        action: keep

@@ -176,6 +176,9 @@ JSON parse at query time, which is negligible at this volume, and it does not de
 Loki's structured-metadata support. Fatal startup errors are `slog.Error` plus `os.Exit(1)`
 rather than `log.Fatalf`, so they are logged at ERROR, not INFO.
 
+`route` became a second label later: see
+[Observability after the first deployment](#observability-after-the-first-deployment).
+
 ### Latency buckets start at 1ms; the dashboard has RED, pool saturation and recent errors
 
 `http_request_duration_seconds` uses buckets `0.001 … 2.5` (11 buckets, with an edge at 0.1
@@ -982,9 +985,17 @@ logs by route, and the dashboard was a row of per-second rates that one person's
 
 - **Successful health checks and metrics scrapes are not logged.** Failed ones are, and all are still
   counted in the metrics.
+- **`route` is logged and is a Loki label.** It is the pattern (`GET /api/job-applications/{id}`), not
+  the path, so there are about fifteen values and Grafana lists them as filters. `request_id` and
+  `path` stay in the line: as labels each value would start a new stream.
 - **`http_server_errors_total`** counts 5xx answers, probes excluded, and has no labels so it exists at
   0 from the start. A per-route series appears with its first request, so `increase()` missed the
   first error. It is what the dashboard tile and the coming alert use.
 - **`database_ready` is a gauge** set by each readiness check. The tile first counted failed checks,
   which said "OK" with Postgres stopped: a counter records that something happened, a gauge says how
   things are now.
+- **Loki logs warnings and errors only.** At `info` it logs each query, Alloy stores those lines back
+  in Loki, and one open dashboard wrote thousands of them.
+- **Prometheus scrapes Alloy** (`localhost:12345` on the Pi, whose Prometheus is on the host network,
+  so no new port). Once health checks are not logged, a quiet app logs nothing, so "no log lines"
+  cannot mean "logging is broken"; "Alloy is down or dropping lines" can. Three metrics are kept.
