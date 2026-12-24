@@ -89,6 +89,7 @@ The Pi needs Docker with Compose, git and Tailscale.
 8. Run `sudo reboot`, and check that `/readyz` still answers and the other services came back.
 9. [Connect Prometheus and Grafana](#connecting-prometheus-and-grafana).
 10. [Set up backups](#backups).
+11. [Set up alerts](#alerts).
 
 ## Connecting Prometheus and Grafana
 
@@ -197,6 +198,74 @@ docker run --rm -i --user 0 --volumes-from grafana --entrypoint tar grafana/graf
 docker compose start grafana
 ```
 
+## Alerts
+
+The Pi's Grafana sends a Discord message when the app stops answering, or cannot reach its database,
+for about 2 minutes, and another when it is over. While a problem lasts, the message repeats every 7
+days. The rules are in `observability/grafana/provisioning/alerting/alerts.yml`.
+
+Set up once, after [connecting Grafana](#connecting-prometheus-and-grafana) and after deploying a
+release that has that file:
+
+1. Keep a copy of the monitoring file:
+
+   ```
+   cd ~/homelab/monitoring
+   cp docker-compose.yml docker-compose.yml.before-alerts
+   ```
+
+2. Give Grafana the webhook. This copies it from JobTrace's `.env` without showing it:
+
+   ```
+   (echo; grep '^DISCORD_WEBHOOK_URL=' ~/jobtrace/.env | sed 's/^/JOBTRACE_/') >> .env
+   chmod 600 .env
+   grep -c '^JOBTRACE_DISCORD_WEBHOOK_URL=https' .env
+   ```
+
+   The last command must print `1`. If this folder is in git, keep `.env` out of it.
+
+3. In `docker-compose.yml`, add one line to the `volumes:` of the `grafana` service:
+
+   ```yaml
+         - ../../jobtrace/observability/grafana/provisioning/alerting/alerts.yml:/etc/grafana/provisioning/alerting/jobtrace.yml:ro
+   ```
+
+   and one to its `environment:` (add that key if there is none). If the lines already there start
+   with `-`, write it as `- JOBTRACE_DISCORD_WEBHOOK_URL=${JOBTRACE_DISCORD_WEBHOOK_URL:?}`:
+
+   ```yaml
+         JOBTRACE_DISCORD_WEBHOOK_URL: ${JOBTRACE_DISCORD_WEBHOOK_URL:?}
+   ```
+
+4. `docker compose config --quiet` prints nothing if the file is valid.
+5. Do the image check in [step 7](#connecting-prometheus-and-grafana) again, then recreate Grafana:
+   `docker compose up -d --no-deps --pull never grafana`
+6. In Grafana, open Alerting, Alert rules: the `JobTrace` folder holds two rules. Then test them:
+   `docker stop jobtrace-app`, wait for the message (about 4 minutes), `docker start jobtrace-app`,
+   and wait for the second one.
+
+From now on, do not go back to a commit from before the alert file was added: Grafana would find
+nothing to mount and might not start. After a release that changes the file, run
+`docker compose restart grafana` here. To mute an alert for a while, use Alerting, Silences.
+
+To remove the alerts, taking the lines out is not enough, because Grafana keeps what it loaded. Save
+this as `~/homelab/monitoring/remove-jobtrace-alerts.yml`:
+
+```yaml
+apiVersion: 1
+deleteRules:
+  - orgId: 1
+    uid: jobtrace-app-down
+  - orgId: 1
+    uid: jobtrace-database-down
+deleteContactPoints:
+  - orgId: 1
+    uid: jobtrace-discord
+```
+
+Replace the volume line with `./remove-jobtrace-alerts.yml:/etc/grafana/provisioning/alerting/jobtrace.yml:ro`
+and recreate Grafana. Then take out both added lines, recreate it once more, and delete the file.
+
 ## Releasing
 
 Push to `main`, wait for CI to go green, then on the Pi:
@@ -218,8 +287,8 @@ not change are left running, so to restart a stuck app use `docker compose resta
 unreachable after a reboot, see [that section](#if-the-app-is-unreachable-after-a-reboot) instead.
 
 A release that changes the JobTrace dashboard shows up in Grafana within a minute. One that changes
-`observability/grafana/pi/datasources.yml` needs `docker compose restart grafana` in
-`~/homelab/monitoring`.
+`observability/grafana/pi/datasources.yml` or `observability/grafana/provisioning/alerting/alerts.yml`
+needs `docker compose restart grafana` in `~/homelab/monitoring`.
 
 ## If the app is unreachable after a reboot
 

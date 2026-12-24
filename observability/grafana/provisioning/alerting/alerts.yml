@@ -1,0 +1,92 @@
+# Two alerts, sent to Discord, loaded by the PC's Grafana and the Pi's. DEPLOY.md says how it is
+# mounted on the Pi. Both refer to the data source with uid "prometheus".
+#
+# Each rule names its contact point itself (notification_settings), so Grafana's notification
+# policies are not touched: provisioning those would replace whatever the Pi's Grafana already has.
+#
+# Removing this file does not remove the alerts from Grafana. DEPLOY.md says how to.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: JobTrace Discord
+    receivers:
+      - uid: jobtrace-discord
+        type: discord
+        settings:
+          # Grafana fills this in from its own environment. It is a password: never write it here.
+          url: $JOBTRACE_DISCORD_WEBHOOK_URL
+          use_discord_username: false
+          # One plain line, in place of Grafana's long default message.
+          title: JobTrace
+          message: |
+            {{ range .Alerts.Firing }}PROBLEM: {{ .Annotations.summary }}
+            {{ end }}{{ range .Alerts.Resolved }}FIXED. The problem was: {{ .Annotations.summary }}
+            {{ end }}
+
+groups:
+  - orgId: 1
+    name: jobtrace
+    folder: JobTrace
+    interval: 1m
+    rules:
+      - uid: jobtrace-app-down
+        title: JobTrace app is down
+        condition: B
+        data:
+          # up is 1 when Prometheus could read the app's metrics and 0 when it could not.
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              expr: up{job="jobtrace"}
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        # Long enough that a release, which takes the app down for a few seconds, sends nothing.
+        for: 2m
+        # No answer from Prometheus counts as a problem too: it cannot be said that the app is up.
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          summary: the app is not answering.
+        notification_settings:
+          receiver: JobTrace Discord
+          repeat_interval: 7d
+
+      - uid: jobtrace-database-down
+        title: JobTrace database is down
+        condition: B
+        data:
+          # Set by /readyz, which the container's health check calls every 30 seconds.
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 300, to: 0 }
+            model:
+              refId: A
+              expr: database_ready{job="jobtrace"}
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: lt, params: [1] }
+        for: 2m
+        # With the app down there is no value: stay as before, and leave it to the alert above.
+        noDataState: KeepLast
+        execErrState: KeepLast
+        annotations:
+          summary: the app cannot reach its database.
+        notification_settings:
+          receiver: JobTrace Discord
+          repeat_interval: 7d

@@ -32,6 +32,9 @@ services:
       # Grafana's login. It is only read the first time Grafana starts, when it creates its
       # database; without it the login is admin / admin.
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      # Where the alerts go. Grafana does not start with an empty address, so without one it gets
+      # an address that nothing listens on.
+      JOBTRACE_DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-http://localhost:9/unset}
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
@@ -39,6 +42,7 @@ services:
       - "./observability/grafana/provisioning/datasources/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:z"
       - "./observability/grafana/provisioning/dashboards/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:z"
       - "./observability/grafana/dashboards:/etc/grafana/dashboards:z"
+      - "./observability/grafana/provisioning/alerting/alerts.yml:/etc/grafana/provisioning/alerting/alerts.yml:z"
     depends_on:
       - prometheus
 

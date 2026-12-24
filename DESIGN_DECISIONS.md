@@ -192,7 +192,8 @@ for the "slow" threshold) instead of `prometheus.DefBuckets`. DB pool state is e
 the client library's `NewDBStatsCollector` (`go_sql_*`), and the dashboard gained p50/p95/p99,
 connections in use against the cap, pool waits per second and average wait, and a Loki panel
 of `level="ERROR"` lines (slog writes levels uppercase) and 5xx completions. Business metrics, host metrics (node exporter),
-heatmaps and alerting are deliberately left out.
+heatmaps and alerting are deliberately left out. (Alerts were added later, see
+[Alerts](#alerts).)
 
 **Why:** a quantile is interpolated inside one bucket, so its error is at most that bucket's
 width. Measured before the change, 239 of 240 requests fell in the first (≤5ms) bucket, so
@@ -381,12 +382,13 @@ earlier, and all 19 with an explicit window. Give a start and end when searching
   on any exit except one you asked for. Checked: after a Docker engine restart the containers came
   back, and a container whose process exited on its own was restarted. `docker kill` counts as a
   manual stop, so a container killed that way stays down; that is Docker's behaviour, not a gap.
-- **Memory limits** (`mem_limit`): app 64 MiB with `GOMEMLIMIT=48MiB`, Postgres 256, Loki 192,
-  Tempo 384, Alloy 384. They keep a leak in one container from starving the Pi's other services;
+- **Memory limits** (`mem_limit`): app 64 MiB with `GOMEMLIMIT=48MiB`, Postgres 256, Loki 256 with
+  `GOMEMLIMIT=200MiB` (raised from 192 on 2026-12-24, after it held 156 on the Pi with under a day of
+  logs), Tempo 384, Alloy 384. They keep a leak in one container from starving the Pi's other services;
   the restart policy brings a killed container back. Prometheus and Grafana have none because the
   Pi's existing ones are reused. The limits are first guesses, to be adjusted after a week on the Pi.
   Without `memswap_limit`, a container may also use swap up to the same amount again if the host
-  has any; check `swapon --show` on the Pi. Only the app has `GOMEMLIMIT`; Loki, Tempo and Alloy are Go
+  has any; check `swapon --show` on the Pi. Tempo and Alloy have no `GOMEMLIMIT`; they are Go
   programs too and Go does not read the container's limit, so they could be killed at their cap
   instead of collecting garbage harder. Values (about 75-80% of each cap) wait for real Pi data.
 - **Alloy and Tempo were raised after the first deployment** (Alloy from 128 MiB, Tempo from 256).
@@ -1036,3 +1038,24 @@ logs by route, and the dashboard was a row of per-second rates that one person's
   a connection were dropped: too few requests for either to mean anything.
 - **The log panel shows one short line per request.** The "Open trace" pattern was widened to match
   `trace_id=` as well as the JSON field, so the link still works on it.
+
+## Alerts
+
+Two Grafana alerts to Discord: the app not answering (`up == 0`) and the app unable to reach its
+database (`database_ready == 0`), each for 2 minutes. Both mean the app cannot be used.
+
+- **Only two, by choice.** A server-error count and a log collector alert were planned and dropped
+  (2026-12-24): with one user, errors are seen while using the app, and the dashboard shows the
+  collector.
+- **Grafana, not Alertmanager:** the Pi already runs Grafana, so there is no new service.
+- **Each rule names its contact point.** Provisioning a notification policy replaces the whole tree,
+  which on the Pi's shared Grafana would wipe settings that are not JobTrace's.
+- **A repeat every 7 days**, not Grafana's default of 4 hours, so a problem left alone does not fill
+  the channel.
+- **App down also fires when Grafana cannot read the value** (`noDataState` and `execErrState`
+  `Alerting`): it cannot be said that the app is up. **Database down keeps its last state** instead,
+  so that with the app stopped it neither fires nor claims the database is fixed.
+- **The webhook is an environment variable** Grafana reads, `JOBTRACE_DISCORD_WEBHOOK_URL`, so the
+  file in the repository holds no secret.
+- **Not covered:** the Pi being off or offline, since Prometheus and Grafana are on it, and a backup
+  that never runs.

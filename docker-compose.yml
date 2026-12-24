@@ -67,7 +67,12 @@ services:
     container_name: jobtrace-loki
     logging: *default-logging
     restart: unless-stopped
-    mem_limit: 192m
+    # It held 156 MiB on the Pi with under a day of logs.
+    mem_limit: 256m
+    environment:
+      # Like the app's: Loki frees memory harder as it nears this, instead of being killed at
+      # mem_limit.
+      GOMEMLIMIT: 200MiB
     ports:
       # Grafana on the Pi runs on the host network, so it reaches Loki here.
       - "127.0.0.1:3100:3100"

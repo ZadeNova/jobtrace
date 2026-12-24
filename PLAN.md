@@ -42,9 +42,9 @@ failed migration recovery were rehearsed on a stand-in Pi.
 - Observability changes after using it (2026-12-24): quieter logs with a `route` filter, an error
   counter, a rebuilt dashboard and a scrape of Alloy. The Alloy job is added to the Pi's
   `prometheus.yml` by hand. **Done:** released as `e0f5038`; every tile read healthy on the Pi.
-- Alerts to Discord: app down for about 2 minutes, so a release does not set it off, a count of
-  server errors (such as 3 in 10 minutes), and the log collector down or dropping lines. The webhook address never goes in the repository. If the
-  rules are files mounted from the checkout, never go back past the commit that added them.
+- Alerts to Discord: app down, or database down, for about 2 minutes, so a release does not set them
+  off. Written and tested on the PC; to be released and set up on the Pi (`DEPLOY.md`, Alerts). Never
+  go back past the commit that added them.
 - Short README update: deployed, with a dashboard screenshot that shows no address or personal data.
 - Going back to an earlier release was not tried on the Pi, by choice (2026-12-24); it was rehearsed on
   the PC and the stand-in Pi.
@@ -124,7 +124,7 @@ federation, may reach only the Pi's SSH port, and uses a key that can run only t
 
 | Item | When |
 |---|---|
-| Loki, Tempo and Alloy have no `GOMEMLIMIT`, so they could be killed at their memory limit. Set about 75 to 80% of each limit from real Pi data. First reading (2026-12-24, under a day of logs): with the dashboard open on 7 days, Loki held 156 of 192 MiB; Tempo 230 of 384, Alloy 49 of 384 just after a restart | After a week on the Pi; Loki sooner, with the next release |
+| Tempo and Alloy have no `GOMEMLIMIT`, so they could be killed at their memory limit. Set about 75 to 80% of each limit from real Pi data. Readings on 2026-12-24: Tempo 230 of 384 MiB, Alloy 49 of 384 just after a restart. Also check Loki's new 256 MiB limit and `GOMEMLIMIT=200MiB` (it held 156 of 192) | After a week on the Pi |
 | Deletion of old logs and traces has not been seen on the Pi (Loki's was tested on a throwaway copy, Tempo's never). Check that neither shows much older than 7 days (see `DEPLOY.md`, Disk use) | From 2027-01-03 |
 | Plotly 2.35.0 is a major version behind; Alpine and the Docker images were not checked for updates | Not planned |
 | Synthetic load generator, against a separate database, never the real one. Set `OTEL_TRACES_SAMPLER=parentbased_traceidratio` and `OTEL_TRACES_SAMPLER_ARG=0.1` for a load run | Optional |
