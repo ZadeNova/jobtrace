@@ -338,3 +338,31 @@ This **replaces everything in the database** with what the backup holds.
    After a failed migration, run `scripts/deploy.sh <commit>` with the release that worked instead,
    or the failed migration would run again.
 6. Check your applications are there.
+
+## Disk use
+
+What keeps the SSD from filling up:
+
+| Data | Limit | Set in |
+|---|---|---|
+| Logs (Loki) | 7 days, then deleted within a few hours | `observability/loki-config.yaml` |
+| Traces (Tempo) | 7 days | `observability/tempo.yaml` |
+| Metrics | 15 days, Prometheus's default | The Pi's own Prometheus, not this repository |
+| Docker's log of each JobTrace container | 2 files of 5 MB | `docker-compose.yml` |
+| Backups | Older than 14 days are deleted when a backup runs | `scripts/backup.sh` |
+
+Not cleaned up: each release leaves its app image on the Pi, about 35 MB. The database grows only
+with what you enter.
+
+To check (these change nothing):
+
+```
+df -h /
+docker system df
+docker inspect prometheus --format '{{.Args}}'
+docker ps -aq | xargs docker inspect --format '{{.Name}} {{.HostConfig.LogConfig.Config}}'
+```
+
+The third shows Prometheus's settings: with no `retention` flag it keeps 15 days. The fourth shows
+each container's log limit, including the ones that are not JobTrace's: an empty `map[]` means that
+log can grow without end.
