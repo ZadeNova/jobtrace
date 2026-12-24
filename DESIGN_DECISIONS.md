@@ -784,8 +784,8 @@ cost memory. They are in `docker-compose.override.yml`, which Compose loads by i
 disabled service still demanded `GRAFANA_ADMIN_PASSWORD`.
 
 **Healthcheck:** asks `/readyz`, so healthy means the app can reach its database and `up --wait` can
-judge a release. Docker does not restart an unhealthy container. Each check is one log line and one
-request in the metrics, every 30 seconds.
+judge a release. Docker does not restart an unhealthy container. Each check is one request in the
+metrics, every 30 seconds, and a log line only if it fails.
 
 **Image name:** `ghcr.io/zadenova/jobtrace:${JOBTRACE_VERSION:-local}`. Tagged by commit ID rather
 than pinned by digest, because CI publishes each tag once.
@@ -974,3 +974,17 @@ stay between its neighbours, checked under the same row lock as adding, so the h
 round numbers and the current status cannot change. The status cannot be edited: that would need
 every later step rechecked. The "Applied" event is refused, since `applied_at` on the application
 moves it.
+
+## Observability after the first deployment
+
+Using the Pi showed three gaps: health checks buried the real requests, there was no way to filter
+logs by route, and the dashboard was a row of per-second rates that one person's traffic barely moves.
+
+- **Successful health checks and metrics scrapes are not logged.** Failed ones are, and all are still
+  counted in the metrics.
+- **`http_server_errors_total`** counts 5xx answers, probes excluded, and has no labels so it exists at
+  0 from the start. A per-route series appears with its first request, so `increase()` missed the
+  first error. It is what the dashboard tile and the coming alert use.
+- **`database_ready` is a gauge** set by each readiness check. The tile first counted failed checks,
+  which said "OK" with Postgres stopped: a counter records that something happened, a gauge says how
+  things are now.

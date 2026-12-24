@@ -22,6 +22,7 @@ import (
 	_ "github.com/lib/pq"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
@@ -39,6 +40,13 @@ const (
 	shutdownTimeout = 8 * time.Second
 )
 
+// What the last readiness check found, for the dashboard. A gauge, because the question is whether
+// the database is reachable now, which a count of failed checks cannot answer.
+var databaseReady = promauto.NewGauge(prometheus.GaugeOpts{
+	Name: "database_ready",
+	Help: "1 if the last readiness check reached Postgres, 0 if it did not.",
+})
+
 func healthzHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("ok"))
@@ -52,11 +60,13 @@ func readyzHandler(db *sql.DB) http.HandlerFunc {
 		err := db.PingContext(ctx)
 
 		if err != nil {
+			databaseReady.Set(0)
 			slog.Error("readyz: db ping failed", "error", err)
 			w.WriteHeader(http.StatusServiceUnavailable)
 			w.Write([]byte("not ready"))
 
 		} else {
+			databaseReady.Set(1)
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte("ok"))
 		}
@@ -112,6 +122,8 @@ func main() {
 	// Exposes db.Stats() as go_sql_* metrics, read at scrape time, so pool saturation
 	// (in-use connections, requests that had to wait) shows up in Prometheus.
 	prometheus.MustRegister(collectors.NewDBStatsCollector(db, "jobtrace"))
+	// The migrations have just reached the database, so do not report it down until a check does.
+	databaseReady.Set(1)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthzHandler)

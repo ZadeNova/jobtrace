@@ -112,6 +112,7 @@ func TestRecoverAbortsAResponseThatHasStarted(t *testing.T) {
 
 	counter := httpRequestsTotal.WithLabelValues("GET /half", "500")
 	before := counterValue(t, counter)
+	errorsBefore := counterValue(t, httpServerErrors)
 
 	// The connection is cut. For a small body nothing has been flushed yet, so the client usually
 	// gets no response at all; if some of it did arrive, reading the body must fail. Either way it
@@ -129,6 +130,9 @@ func TestRecoverAbortsAResponseThatHasStarted(t *testing.T) {
 	}
 	if got := counterValue(t, counter) - before; got != 1 {
 		t.Errorf("http_requests_total{route=GET /half,status=500} rose by %v, want 1", got)
+	}
+	if got := counterValue(t, httpServerErrors) - errorsBefore; got != 1 {
+		t.Errorf("http_server_errors_total rose by %v, want 1", got)
 	}
 	if !bytes.Contains(buf.Bytes(), []byte(`"response_already_started":true`)) {
 		t.Errorf("log %q does not say the response had started", buf.String())

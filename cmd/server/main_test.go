@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/ZadeNova/jobtrace/internal/testdb"
+	dto "github.com/prometheus/client_model/go"
 )
 
 // openTestDB connects to the test database the other packages use.
@@ -29,6 +30,15 @@ func probe(t *testing.T, handler http.HandlerFunc, target string) *httptest.Resp
 	return rec
 }
 
+func readyGauge(t *testing.T) float64 {
+	t.Helper()
+	var m dto.Metric
+	if err := databaseReady.Write(&m); err != nil {
+		t.Fatalf("reading gauge: %v", err)
+	}
+	return m.GetGauge().GetValue()
+}
+
 // Liveness only says the process is up. It must not depend on the database, or a database outage
 // would make Kubernetes restart a healthy app.
 func TestHealthzDoesNotTouchTheDatabase(t *testing.T) {
@@ -46,6 +56,9 @@ func TestReadyzReportsTheDatabase(t *testing.T) {
 		if rec.Code != http.StatusOK || rec.Body.String() != "ok" {
 			t.Errorf("got %d %q, want 200 \"ok\"", rec.Code, rec.Body.String())
 		}
+		if got := readyGauge(t); got != 1 {
+			t.Errorf("database_ready = %v, want 1", got)
+		}
 	})
 
 	t.Run("database gone", func(t *testing.T) {
@@ -60,6 +73,9 @@ func TestReadyzReportsTheDatabase(t *testing.T) {
 
 		if rec.Code != http.StatusServiceUnavailable || rec.Body.String() != "not ready" {
 			t.Errorf("got %d %q, want 503 \"not ready\"", rec.Code, rec.Body.String())
+		}
+		if got := readyGauge(t); got != 0 {
+			t.Errorf("database_ready = %v, want 0", got)
 		}
 	})
 }

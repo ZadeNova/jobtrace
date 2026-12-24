@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"go.opentelemetry.io/otel"
@@ -80,6 +81,60 @@ func TestRequestLogHasNoTraceFieldsOutsideTheAPI(t *testing.T) {
 	for _, key := range []string{"trace_id", "span_id"} {
 		if _, ok := line[key]; ok {
 			t.Errorf("a request with no span should not log %s, got line %v", key, line)
+		}
+	}
+}
+
+// serveOnce sends one GET through Logging to a handler that answers pattern with status, and
+// returns what was logged.
+func serveOnce(t *testing.T, pattern, path string, status int) string {
+	t.Helper()
+	var buf bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	mux := http.NewServeMux()
+	mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) })
+	Logging(mux).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", path, nil))
+	return buf.String()
+}
+
+func TestProbesAreLoggedOnlyWhenTheyFail(t *testing.T) {
+	for _, path := range []string{"/healthz", "/readyz", "/metrics"} {
+		if got := serveOnce(t, "GET "+path, path, http.StatusOK); got != "" {
+			t.Errorf("a successful %s was logged: %s", path, got)
+		}
+		if got := serveOnce(t, "GET "+path, path, http.StatusServiceUnavailable); got == "" {
+			t.Errorf("a failing %s was not logged", path)
+		}
+	}
+}
+
+func TestRequestLogCarriesTheRoute(t *testing.T) {
+	got := serveOnce(t, "GET /things/{id}", "/things/7", http.StatusOK)
+	if !strings.Contains(got, `"route":"GET /things/{id}"`) || !strings.Contains(got, `"path":"/things/7"`) {
+		t.Errorf("log = %s, want the route pattern and the path", got)
+	}
+}
+
+func TestServerErrorCounter(t *testing.T) {
+	for _, tt := range []struct {
+		route  string
+		status int
+		want   float64
+	}{
+		{"GET /ok", http.StatusOK, 0},
+		{"GET /missing", http.StatusNotFound, 0},
+		{"GET /gone-client", 499, 0},
+		{"GET /broken", http.StatusInternalServerError, 1},
+		{"GET /readyz", http.StatusServiceUnavailable, 0},
+	} {
+		path := strings.TrimPrefix(tt.route, "GET ")
+		before := counterValue(t, httpServerErrors)
+		serveOnce(t, tt.route, path, tt.status)
+		if got := counterValue(t, httpServerErrors) - before; got != tt.want {
+			t.Errorf("%s %d: http_server_errors_total rose by %v, want %v", tt.route, tt.status, got, tt.want)
 		}
 	}
 }

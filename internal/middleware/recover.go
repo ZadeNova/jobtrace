@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
-	"strconv"
 )
 
 // writeTracker remembers whether the handler has started its response. Once the status line or
@@ -63,7 +62,7 @@ func Recover(next http.Handler) http.Handler {
 
 			if tw.wrote {
 				// The abort skips Logging, which would have counted the request, so count it here.
-				httpRequestsTotal.WithLabelValues(r.Pattern, strconv.Itoa(http.StatusInternalServerError)).Inc()
+				countRequest(r.Pattern, http.StatusInternalServerError)
 				panic(http.ErrAbortHandler)
 			}
 

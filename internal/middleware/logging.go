@@ -31,6 +31,27 @@ var (
 	)
 )
 
+// It has no labels on purpose, so that it exists, at 0, from the moment the app starts. A series
+// of httpRequestsTotal only appears with its first request, so increase() and rate() see nothing
+// for the first error of a route.
+var httpServerErrors = promauto.NewCounter(prometheus.CounterOpts{
+	Name: "http_server_errors_total",
+	Help: "Requests answered with a 5xx status, health checks and metrics scrapes excluded.",
+})
+
+// isProbe reports whether route is one that machines call on a timer: the health checks and the
+// metrics scrape.
+func isProbe(route string) bool {
+	return route == "GET /healthz" || route == "GET /readyz" || route == "GET /metrics"
+}
+
+func countRequest(route string, status int) {
+	httpRequestsTotal.WithLabelValues(route, strconv.Itoa(status)).Inc()
+	if status >= http.StatusInternalServerError && !isProbe(route) {
+		httpServerErrors.Inc()
+	}
+}
+
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
@@ -51,8 +72,14 @@ func Logging(next http.Handler) http.Handler {
 
 		duration := time.Since(start)
 
-		httpRequestsTotal.WithLabelValues(r.Pattern, strconv.Itoa(rec.status)).Inc()
+		countRequest(r.Pattern, rec.status)
 		httpRequestDuration.WithLabelValues(r.Pattern).Observe(duration.Seconds())
+
+		// A probe that succeeded says nothing new, and every few seconds it would bury the real
+		// requests. It is still counted above, and a failing one is still logged.
+		if isProbe(r.Pattern) && rec.status < http.StatusBadRequest {
+			return
+		}
 
 		// InfoContext, not Info: the context carries the span, which is how the log handler
 		// adds trace_id and span_id.
@@ -60,6 +87,9 @@ func Logging(next http.Handler) http.Handler {
 			"request completed",
 			"request_id", RequestIDFromContext(r.Context()),
 			"method", r.Method,
+			// The pattern that matched, e.g. "GET /api/job-applications/{id}", so that requests
+			// can be filtered and grouped whatever IDs their paths have.
+			"route", r.Pattern,
 			"path", r.URL.Path,
 			"status", rec.status,
 			"duration_ms", float64(duration)/float64(time.Millisecond),
