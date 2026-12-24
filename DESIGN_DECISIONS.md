@@ -1059,3 +1059,7 @@ database (`database_ready == 0`), each for 2 minutes. Both mean the app cannot b
   file in the repository holds no secret.
 - **Not covered:** the Pi being off or offline, since Prometheus and Grafana are on it, and a backup
   that never runs.
+
+**Checked:** on a PC with the Pi's Grafana version, 45 seconds of downtime sent nothing, and stopping the
+app or the database sent one message and one more on recovery. On the Pi (2026-12-24), stopping the app
+sent both messages to Discord. **Not covered:** the database alert on the Pi, and a repeat after 7 days.

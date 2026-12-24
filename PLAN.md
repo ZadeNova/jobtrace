@@ -43,8 +43,8 @@ failed migration recovery were rehearsed on a stand-in Pi.
   counter, a rebuilt dashboard and a scrape of Alloy. The Alloy job is added to the Pi's
   `prometheus.yml` by hand. **Done:** released as `e0f5038`; every tile read healthy on the Pi.
 - Alerts to Discord: app down, or database down, for about 2 minutes, so a release does not set them
-  off. Written and tested on the PC; to be released and set up on the Pi (`DEPLOY.md`, Alerts). Never
-  go back past the commit that added them.
+  off. **Done** (2026-12-24): released as `fa9f145`, and stopping the app on the Pi sent both messages.
+  Never go back past that commit: Grafana mounts its alert file.
 - Short README update: deployed, with a dashboard screenshot that shows no address or personal data.
 - Going back to an earlier release was not tried on the Pi, by choice (2026-12-24); it was rehearsed on
   the PC and the stand-in Pi.

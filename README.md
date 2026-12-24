@@ -31,8 +31,8 @@ Why I picked things the way I did is in [DESIGN_DECISIONS.md](DESIGN_DECISIONS.m
 
 ## Not finished
 
-It runs on my Raspberry Pi, with a backup every 3 days. Discord alerts for the app or its
-database being down are written and tested on a PC, but not yet set up on the Pi.
+It runs on my Raspberry Pi, with a backup every 3 days and a Discord message when the app or
+its database is down. Still to come: Kubernetes, and a better version of this README.
 [PLAN.md](PLAN.md) lists what comes next, the open items and the risks I have accepted.
 
 ## Running it
