@@ -40,6 +40,7 @@ export default (initialQuery) => {
     error: null,
     items: [],
     total: 0,
+    noneYet: false, // the last answer, with no filters set, was that there are no applications
     page: initial.page,
     pageSize: PAGE_SIZE,
     filters: initial.filters,
@@ -122,6 +123,9 @@ export default (initialQuery) => {
         }
         this.items = result.items;
         this.total = result.total;
+        // Decided here and not from the filters as typed: emptying a box would otherwise look like
+        // this for a moment, and remove the filter bar from under the cursor.
+        this.noneYet = result.total === 0 && !this.hasFilters;
         this.page = result.page;
         this.status = 'ready';
         this.busy = false;

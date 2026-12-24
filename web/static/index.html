@@ -123,7 +123,7 @@
             <a class="btn" href="#/applications/new">Add application</a>
           </div>
 
-          <template x-if="(status !== 'error' || hasFilters) && !(isEmpty && !hasFilters)">
+          <template x-if="!noneYet">
             <form class="filter-bar" role="search" aria-label="Filter applications" autocomplete="off" @submit.prevent>
               <div class="field wide"><label for="f-company">Company</label><input type="text" id="f-company" x-model.debounce.300ms="filters.company"></div>
               <div class="field wide"><label for="f-role">Role</label><input type="text" id="f-role" x-model.debounce.300ms="filters.role"></div>
@@ -155,13 +155,13 @@
             <button class="btn btn-secondary btn-small" type="button" @click="load()">Retry</button>
           </div>
 
-          <div class="empty" x-show="isEmpty && !hasFilters">
+          <div class="empty" x-show="isEmpty && noneYet">
             <p>No applications yet.</p>
             <p class="meta">Start tracking your job search by adding your first application.</p>
             <a class="btn" href="#/applications/new">Add application</a>
           </div>
 
-          <div class="empty" x-show="isEmpty && hasFilters">
+          <div class="empty" x-show="isEmpty && !noneYet">
             <p>No applications match these filters.</p>
             <button class="btn btn-secondary" type="button" @click="clearFilters()">Clear filters</button>
           </div>

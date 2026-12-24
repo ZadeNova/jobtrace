@@ -106,8 +106,9 @@ Answers "what is happening with my job search right now?" using existing endpoin
   backend, so there is no single combined search box.
 - Shows "N applications" from the response `total`. Pagination is Previous/Next with
   "Page X of Y", fixed page size 20.
-- A filter the server refuses (such as over 200 characters) shows its message with the filter bar
-  still there, so it can be corrected.
+- The filter bar is hidden only once the API has answered, with no filters set, that there are no
+  applications. It stays through a search with no match and a filter the server refuses (such as over
+  200 characters), with the cursor where it was.
 - No sorting in v1: the backend has no sort parameter and sorting one page client-side
   would mislead.
 
