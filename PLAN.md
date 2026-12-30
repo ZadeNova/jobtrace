@@ -58,6 +58,9 @@ an alert and a recovery message. Only then enter real data.
 
 ### 3. Kubernetes on the PC (k3d, test data only)
 
+**Basic setup done** (2026-12-30), in `k8s/`: everything in the first two points, and a rolling update
+and rollback under load with no failed requests. **Left:** the backup CronJob and restore, and CI.
+
 - Namespace, ConfigMap, Secret, Deployment and Service; Postgres as a StatefulSet with a volume.
 - Probes, resource limits, non-root. Break things and debug them with `kubectl`.
 - Rolling update and rollback under load, measuring failed requests.

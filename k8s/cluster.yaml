@@ -1,0 +1,27 @@
+# The local test cluster: k3d runs k3s (a small Kubernetes) inside Docker.
+#   k3d cluster create --config k8s/cluster.yaml
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: jobtrace
+servers: 1
+# Within one minor version of kubectl, and pinned like the other images.
+image: rancher/k3s:v1.36.8-k3s1@sha256:be6b5f16c4979560eb7a6450470bff646e84e7c1f00d6cfc473c6c0894b2a834
+# The Kubernetes API, which kubectl talks to: on this machine only. Without this, k3d publishes it
+# on every network interface.
+kubeAPI:
+  host: "127.0.0.1"
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+ports:
+  # http://localhost:8090 on the PC reaches the app's NodePort (app.yaml). Localhost only.
+  - port: 127.0.0.1:8090:30080
+    nodeFilters:
+      - server:0
+options:
+  k3s:
+    extraArgs:
+      # k3s's built-in web router. Nothing here uses it.
+      - arg: --disable=traefik
+        nodeFilters:
+          - server:*

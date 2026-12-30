@@ -27,7 +27,8 @@ not feature breadth.
 - Docker and Docker Compose
 - GitHub Actions CI: format, build, vet, `staticcheck`, `govulncheck` (warns only), tests with the
   race detector; then an ARM64 image that is started, checked and, from `main`, published to GHCR
-- Planned: Kubernetes (k3s) and a fuller CI pipeline
+- Kubernetes: a local k3s cluster (k3d) on the PC, in `k8s/`; the Pi still runs Compose
+- Planned: Kubernetes on the Pi and a fuller CI pipeline
 
 ## Current phase
 
@@ -86,6 +87,7 @@ before touching frontend code, and update them in the same change as any fronten
 - `migrations/` — numbered up and down SQL files.
 - `observability/` — Prometheus, Loki, Tempo, Alloy and Grafana configuration.
 - `docker/` — database init and demo seed scripts.
+- `k8s/` — the local Kubernetes cluster and its objects; `k8s/README.md` says how.
 - `scripts/` — shell scripts run on the Pi, and `pull-backup.ps1` run on the PC; `DEPLOY.md` says how.
 - `web/static/` — frontend assets.
 
@@ -182,7 +184,7 @@ phase. If a decision there seems inconsistent with the code, ask which is curren
   missing value stops it instead of falling back to a default.
 - Docker images (Compose and Dockerfile) are pinned to a version and a digest; never use `latest`.
   To update one, change both the tag and the digest. JobTrace's own image is tagged with the commit
-  ID. CI actions are pinned to a commit, with the tag
+  ID, except the ones built locally for k3d (`jobtrace:v1`, `v2`). CI actions are pinned to a commit, with the tag
   in a comment.
 - Log with `slog`; inside a request use `InfoContext` or `ErrorContext` so trace IDs are added.
 - Never edit an applied migration; add a new up and down pair.

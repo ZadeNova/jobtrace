@@ -1063,3 +1063,38 @@ database (`database_ready == 0`), each for 2 minutes. Both mean the app cannot b
 **Checked:** on a PC with the Pi's Grafana version, 45 seconds of downtime sent nothing, and stopping the
 app or the database sent one message and one more on recovery. On the Pi (2026-12-24), stopping the app
 sent both messages to Discord. **Not covered:** the database alert on the Pi, and a repeat after 7 days.
+
+## Kubernetes on the PC
+
+A small first version (2026-12-30), for learning; the files and commands are in `k8s/`.
+
+- **k3s through k3d.** k3s is what the Pi would run, and k3d starts it inside Docker, so the PC
+  needs no virtual machine and the cluster is thrown away with one command.
+- **The API and the app are published on 127.0.0.1 only.** k3d's default publishes the API on every
+  interface, and the address it wrote for `kubectl` did not answer on this PC.
+- **A StatefulSet for Postgres, a Deployment for the app.** Postgres needs the same disk back; the
+  app keeps nothing, so any Pod can replace another.
+- **The password is a Secret created by command**, so no file holds it. A Secret is only
+  base64-encoded in the cluster unless encryption is switched on, so it keeps the password out of
+  the repository, not away from a cluster administrator.
+- **Readiness asks the database, liveness does not**, as with the endpoints themselves: restarting
+  the app cannot fix Postgres. The cost: with the database down, no app Pod receives traffic.
+- **A 3 second limit on new database connections** (`PGCONNECT_TIMEOUT`, read by `lib/pq`). Without
+  it, deleting `postgres-0` under load left the app hung for up to about 70 seconds: its connections
+  were still dialing the old Pod's address and filled the pool.
+- **A startup probe**, because migrations run before the app listens. Without it the liveness probe
+  restarts the app after about 30 seconds and can leave a migration half done.
+- **No failed requests during a release** needs `maxUnavailable: 0`, a readiness probe and a 5 second
+  `preStop` sleep, which lets the Service stop sending requests before the app begins to shut down.
+- **A NodePort, not an Ingress**: one app and one port need no router. Traefik is switched off.
+- **The image is built locally and imported**, because the published one is ARM64 only.
+- **No observability stack in the cluster**, and tracing is off (`OTEL_TRACES_SAMPLER=always_off`).
+- **The app does not wait for Postgres to start.** On a fresh cluster it exits and is restarted until
+  the database answers.
+
+**Checked:** from an empty cluster with the documented commands; a release and a rollback under about
+100 requests a second with none failed; a release with a wrong database address, which crash-looped
+while the old Pods served; and deleting an app Pod and the database Pod, after which the saved row was
+still there. With the two settings above: six database Pod deletions under load each recovered in 7 to
+12 seconds (requests fail while the one database is away), and a release with a 60 second migration
+finished without a restart. **Not done:** a backup and restore, and a CI check.

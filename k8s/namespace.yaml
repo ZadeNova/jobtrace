@@ -1,0 +1,5 @@
+# A namespace is a folder for the cluster's objects: everything of JobTrace's goes in this one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: jobtrace

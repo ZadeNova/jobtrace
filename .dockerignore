@@ -13,3 +13,5 @@ docker-compose.override.yml
 docker/
 scripts/
 observability/
+# Cluster files: editing them must not rebuild the app.
+k8s/

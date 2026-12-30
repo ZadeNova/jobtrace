@@ -1,0 +1,88 @@
+# The Go app: two identical Pods behind one Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: jobtrace
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: app
+  # A release starts one new Pod and waits for it to be ready before removing an old one.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: app
+    spec:
+      # The image already runs as user 10001; this makes the cluster refuse to run it as root.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: app
+          # Built on this machine and copied in with "k3d image import".
+          image: jobtrace:v1
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: jobtrace-config
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: jobtrace-db, key: POSTGRES_PASSWORD}
+          # Not ready (cannot reach the database): no traffic is sent to it.
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8080}
+            periodSeconds: 5
+          # The app runs database migrations before it starts listening. Until it first answers, this
+          # holds the liveness check back, so a slow migration is not killed halfway. It allows
+          # 150 tries, 2 seconds apart: about 5 minutes.
+          startupProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 2
+            failureThreshold: 150
+          # Not alive (the process is stuck): restart it. It deliberately ignores the database,
+          # which restarting the app would not fix.
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 10
+          lifecycle:
+            # On removal, keep serving for a few seconds while the Service stops sending
+            # requests here. The app's own graceful shutdown starts after this.
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 25m
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  namespace: jobtrace
+spec:
+  # NodePort opens port 30080 on the node, which k3d forwards from localhost:8090.
+  type: NodePort
+  selector:
+    app: app
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080

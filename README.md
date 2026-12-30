@@ -49,7 +49,7 @@ moved between stages.
 
 **Running it**
 
-- **Docker Compose:** one machine and one command. Kubernetes comes next, to learn it.
+- **Docker Compose:** one machine and one command. This is what runs on the Pi. A local Kubernetes setup is in [k8s/](k8s/).
 - **GitHub Actions:** the code already lives on GitHub.
 - **Tailscale:** I can reach the app from my own devices without opening it to the internet.
 
@@ -102,8 +102,9 @@ asked it to explain what I didn't understand, and ran the deployment on the Pi.
 
 ## Future plans
 
-**Kubernetes.** Next is running JobTrace on k3s, first on my PC and then on the Pi, because I
-want to learn it.
+**Kubernetes.** JobTrace runs on a local k3s cluster on my PC ([k8s/](k8s/)), with health probes,
+resource limits, a Secret, and rolling updates with rollback. Moving the Pi to k3s would come
+next.
 
 **An AIOps project.** I am curious whether software can notice that something has broken and
 work out why, using metrics, logs and traces. JobTrace can't answer that: one user makes too

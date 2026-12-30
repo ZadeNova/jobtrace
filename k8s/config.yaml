@@ -1,0 +1,19 @@
+# Settings that are not secret. The password is in a Secret, created by command and never written
+# to a file (see README.md in this folder).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jobtrace-config
+  namespace: jobtrace
+data:
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: jobtrace
+  POSTGRES_DB: jobtrace
+  # Seconds to wait for a new database connection (the Postgres driver reads this). Without it the
+  # wait has no limit: after postgres-0 was replaced, the app kept dialing its old address.
+  PGCONNECT_TIMEOUT: "3"
+  # As in docker-compose.yml: below the app's memory limit.
+  GOMEMLIMIT: 48MiB
+  # There is no Tempo in this cluster, so record no traces rather than fail to send them.
+  OTEL_TRACES_SAMPLER: always_off

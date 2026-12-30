@@ -1,0 +1,93 @@
+# Postgres. A StatefulSet, not a Deployment: its Pod keeps the same name (postgres-0) and gets the
+# same disk back every time it is replaced.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: jobtrace
+spec:
+  # "Headless": the name postgres points straight at the Pod. There is only one.
+  clusterIP: None
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: jobtrace
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      # Run as the image's postgres user, not root.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+        - name: postgres
+          # The same image as docker-compose.yml.
+          image: postgres:16.16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef: {name: jobtrace-config, key: POSTGRES_USER}
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef: {name: jobtrace-config, key: POSTGRES_DB}
+            # Only read when the database is first created, like in Compose.
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: jobtrace-db, key: POSTGRES_PASSWORD}
+            # A folder inside the volume, which the postgres user can own.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          # -h 127.0.0.1 asks over the network: the temporary server of the first start only
+          # listens on its local socket and must not count as ready.
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+            periodSeconds: 5
+          # Restart it only if it stays unreachable for about a minute, after a start-up allowance.
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          # requests: what the scheduler sets aside. limits: going over the memory limit kills it.
+          resources:
+            requests:
+              memory: 128Mi
+              cpu: 50m
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  # One disk per Pod. It outlives the Pod: deleting postgres-0 does not delete the data.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
